@@ -1,0 +1,392 @@
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { AlertCircle, ArrowLeft, Loader2, Pencil, Plus } from 'lucide-react'
+import { ErrorStateCard } from '@/components/ErrorStateCard'
+import { PageHeader } from '@/components/PageHeader'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
+import { formatDateTime, formatNaira, koboToNairaInput, parseNairaToKobo } from '@/lib/format'
+import { adminService } from '@/services'
+import type { VoucherPackage } from '@/types'
+
+const packageFormSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .min(2, 'Package ID is required.')
+    .regex(/^[a-z0-9-]+$/, 'Use lowercase letters, numbers, and hyphens only.'),
+  name: z.string().trim().min(2, 'Package name is required.'),
+  dataAllowanceLabel: z
+    .string()
+    .trim()
+    .min(1, 'Access type label is required (e.g. Straight Access).'),
+  validityLabel: z.string().trim().min(1, 'Duration label is required (e.g. 14 Days).'),
+  priceNaira: z
+    .string()
+    .trim()
+    .refine((val) => parseNairaToKobo(val) !== null, 'Enter a valid price greater than ₦0.'),
+  description: z.string().trim().min(5, 'Provide a concise student-facing description.'),
+  isActive: z.boolean(),
+})
+
+type PackageFormValues = z.infer<typeof packageFormSchema>
+
+export function AdminPackagesPage() {
+  const queryClient = useQueryClient()
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editingPackage, setEditingPackage] = useState<VoucherPackage | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  const {
+    data: packages,
+    isLoading,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['admin', 'packages'],
+    queryFn: () => adminService.listAllPackages(),
+  })
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm<PackageFormValues>({
+    resolver: zodResolver(packageFormSchema),
+    defaultValues: {
+      id: '',
+      name: '',
+      dataAllowanceLabel: 'Straight Access',
+      validityLabel: '',
+      priceNaira: '',
+      description: '',
+      isActive: true,
+    },
+  })
+
+  const upsertMutation = useMutation({
+    mutationFn: (values: PackageFormValues) => {
+      const priceKobo = parseNairaToKobo(values.priceNaira)
+      if (priceKobo === null) {
+        throw new Error('Invalid price value.')
+      }
+      return adminService.upsertPackage({
+        id: editingPackage?.id ?? values.id,
+        name: values.name,
+        dataAllowanceLabel: values.dataAllowanceLabel,
+        validityLabel: values.validityLabel,
+        description: values.description,
+        priceKobo,
+        isActive: values.isActive,
+      })
+    },
+    onSuccess: () => {
+      setDialogOpen(false)
+      setEditingPackage(null)
+      setFormError(null)
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'packages'] })
+      void queryClient.invalidateQueries({ queryKey: ['packages'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] })
+    },
+    onError: (err) => {
+      setFormError(err instanceof Error ? err.message : 'Unable to save package.')
+    },
+  })
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      adminService.togglePackageStatus(id, isActive),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'packages'] })
+      void queryClient.invalidateQueries({ queryKey: ['packages'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] })
+    },
+  })
+
+  const openCreateDialog = () => {
+    setEditingPackage(null)
+    setFormError(null)
+    reset({
+      id: '',
+      name: '',
+      dataAllowanceLabel: 'Straight Access',
+      validityLabel: '',
+      priceNaira: '',
+      description: '',
+      isActive: true,
+    })
+    setDialogOpen(true)
+  }
+
+  const openEditDialog = (pkg: VoucherPackage) => {
+    setEditingPackage(pkg)
+    setFormError(null)
+    reset({
+      id: pkg.id,
+      name: pkg.name,
+      dataAllowanceLabel: pkg.dataAllowanceLabel,
+      validityLabel: pkg.validityLabel,
+      priceNaira: koboToNairaInput(pkg.priceKobo),
+      description: pkg.description,
+      isActive: pkg.isActive,
+    })
+    setDialogOpen(true)
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Packages Management"
+        description="Create, edit, and activate or deactivate INTECU voucher packages. Prices are persisted server-side as integer kobo."
+        actions={
+          <Button size="sm" onClick={openCreateDialog}>
+            <Plus className="h-4 w-4" />
+            New package
+          </Button>
+        }
+      />
+
+      {isLoading ? (
+        <Skeleton className="h-64 w-full rounded-lg" />
+      ) : isError ? (
+        <ErrorStateCard
+          title="Could not load packages"
+          error={error}
+          fallbackMessage="Unable to load the packages list right now."
+          onRetry={() => refetch()}
+          isRetrying={isFetching}
+          secondaryAction={{
+            label: 'Back to Admin Overview',
+            to: '/admin',
+            icon: <ArrowLeft className="h-4 w-4" />,
+          }}
+        />
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Package</TableHead>
+                  <TableHead>Access Type</TableHead>
+                  <TableHead>Duration</TableHead>
+                  <TableHead>Price</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Created</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(packages ?? []).map((pkg) => (
+                  <TableRow key={pkg.id}>
+                    <TableCell>
+                      <p className="font-semibold text-navy">{pkg.name}</p>
+                      <p className="font-mono text-xs text-muted-foreground">{pkg.id}</p>
+                    </TableCell>
+                    <TableCell>{pkg.dataAllowanceLabel}</TableCell>
+                    <TableCell>{pkg.validityLabel}</TableCell>
+                    <TableCell className="tabular-nums font-semibold text-navy">
+                      {formatNaira(pkg.priceKobo)}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2.5">
+                        <Switch
+                          checked={pkg.isActive}
+                          disabled={toggleMutation.isPending}
+                          aria-label={`Toggle ${pkg.name} active status`}
+                          onCheckedChange={(checked) =>
+                            toggleMutation.mutate({ id: pkg.id, isActive: checked })
+                          }
+                        />
+                        <Badge variant={pkg.isActive ? 'success' : 'secondary'}>
+                          {pkg.isActive ? 'Active' : 'Inactive'}
+                        </Badge>
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                      {formatDateTime(pkg.createdAt)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button size="sm" variant="outline" onClick={() => openEditDialog(pkg)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingPackage ? 'Edit package' : 'Create voucher package'}</DialogTitle>
+            <DialogDescription>
+              Authoritative package prices are converted to integer kobo and saved via the
+              `admin-update-package` service contract.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            onSubmit={handleSubmit((values) => upsertMutation.mutate(values))}
+            className="space-y-4"
+            noValidate
+          >
+            {formError && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{formError}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="pkg-name">Package name</Label>
+                <Input id="pkg-name" placeholder="14-Day Student Pass" {...register('name')} />
+                {errors.name && (
+                  <p className="text-xs font-medium text-destructive">{errors.name.message}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="pkg-id">Package ID</Label>
+                <Input
+                  id="pkg-id"
+                  placeholder="14d-student-pass"
+                  disabled={Boolean(editingPackage)}
+                  {...register('id')}
+                />
+                {errors.id && (
+                  <p className="text-xs font-medium text-destructive">{errors.id.message}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="pkg-allowance">Access type</Label>
+                <Input
+                  id="pkg-allowance"
+                  placeholder="Straight Access"
+                  {...register('dataAllowanceLabel')}
+                />
+                {errors.dataAllowanceLabel && (
+                  <p className="text-xs font-medium text-destructive">
+                    {errors.dataAllowanceLabel.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="pkg-validity">Duration</Label>
+                <Input id="pkg-validity" placeholder="14 Days" {...register('validityLabel')} />
+                {errors.validityLabel && (
+                  <p className="text-xs font-medium text-destructive">
+                    {errors.validityLabel.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="pkg-price">Price (NGN)</Label>
+                <Input
+                  id="pkg-price"
+                  inputMode="decimal"
+                  placeholder="500"
+                  {...register('priceNaira')}
+                />
+                {errors.priceNaira && (
+                  <p className="text-xs font-medium text-destructive">
+                    {errors.priceNaira.message}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="pkg-desc">Description</Label>
+              <Textarea
+                id="pkg-desc"
+                placeholder="Describe who this campus internet plan is best suited for."
+                {...register('description')}
+              />
+              {errors.description && (
+                <p className="text-xs font-medium text-destructive">
+                  {errors.description.message}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between rounded-md border border-border bg-surface-subtle/60 px-3.5 py-2.5">
+              <div>
+                <p className="text-sm font-medium text-navy">Active in student catalog</p>
+                <p className="text-xs text-muted-foreground">
+                  Inactive packages cannot be purchased at checkout.
+                </p>
+              </div>
+              <Switch
+                checked={watch('isActive')}
+                onCheckedChange={(checked) => setValue('isActive', checked)}
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDialogOpen(false)}
+                disabled={upsertMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={upsertMutation.isPending}>
+                {upsertMutation.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : editingPackage ? (
+                  'Save changes'
+                ) : (
+                  'Create package'
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

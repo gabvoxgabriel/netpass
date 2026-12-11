@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Local environment files
+.env
+.env.local
+.env.*.local
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# Additional environment and secret protection
+.env.*
+!.env.example
+
+# Vercel local configuration
+.vercel/
+
+# Testing and build artifacts
+coverage/
+*.tsbuildinfo
