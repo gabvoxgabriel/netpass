@@ -281,13 +281,38 @@ export const authService = {
       throw new Error('Authentication backend is not configured.')
     }
 
-    // TODO(backend): Confirm the redirect URL allow-list in Supabase Auth settings.
+    // Confirm `${window.location.origin}/reset-password` is in Supabase Auth Redirect URLs.
     const { error } = await supabase.auth.resetPasswordForEmail(payload.email.trim(), {
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: `${window.location.origin}/reset-password`,
     })
 
     if (error) {
       throw new Error(error.message || 'Unable to process password reset request.')
+    }
+  },
+
+  async updatePassword(newPassword: string): Promise<void> {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new Error('You appear to be offline. Connect to the internet to update your password.')
+    }
+
+    if (env.useMockAdapter) {
+      return
+    }
+
+    const supabase = getSupabaseClient()
+    if (!supabase) {
+      throw new Error('Authentication backend is not configured.')
+    }
+
+    const { error } = await supabase.auth.updateUser({
+      password: newPassword,
+    })
+
+    if (error) {
+      throw new Error(
+        error.message || 'Unable to update your password. Please request a new reset link.',
+      )
     }
   },
 
@@ -333,7 +358,10 @@ export const authService = {
     return session
   },
 
-  subscribe(callback: (session: AuthSession | null) => void): () => void {
+  subscribe(
+    callback: (session: AuthSession | null) => void,
+    options?: { onPasswordRecovery?: () => void },
+  ): () => void {
     let requestSeq = 0
     let active = true
     let pendingTimer: ReturnType<typeof globalThis.setTimeout> | null = null
@@ -424,6 +452,10 @@ export const authService = {
       if (pendingTimer !== null) {
         globalThis.clearTimeout(pendingTimer)
         pendingTimer = null
+      }
+
+      if (event === 'PASSWORD_RECOVERY') {
+        options?.onPasswordRecovery?.()
       }
 
       if (event === 'SIGNED_OUT' || !sbSession?.user) {

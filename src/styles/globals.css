@@ -80,3 +80,40 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* 3D Flip-Card Auth Utilities */
+.auth-flip-scene {
+  perspective: 1200px;
+  -webkit-perspective: 1200px;
+}
+
+.auth-flip-inner {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition:
+    transform 0.7s cubic-bezier(0.4, 0.2, 0.2, 1),
+    height 0.45s cubic-bezier(0.4, 0.2, 0.2, 1);
+  will-change: transform;
+}
+
+.auth-flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.auth-flip-face {
+  position: absolute;
+  inset: 0 0 auto 0;
+  width: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.auth-flip-face-front {
+  transform: rotateY(0deg);
+}
+
+.auth-flip-face-back {
+  transform: rotateY(180deg);
+}

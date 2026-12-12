@@ -4,9 +4,9 @@ import { Loader2 } from 'lucide-react'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { PublicLayout } from '@/layouts/PublicLayout'
 import { StudentLayout } from '@/layouts/StudentLayout'
+import { AuthFlipCardPage } from '@/features/auth/AuthFlipCardPage'
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
-import { LoginPage } from '@/features/auth/LoginPage'
-import { RegisterPage } from '@/features/auth/RegisterPage'
+import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
 import { CheckoutPage } from '@/features/checkout/CheckoutPage'
 import { PaymentCallbackPage } from '@/features/checkout/PaymentCallbackPage'
 import { PaymentStatusPage } from '@/features/checkout/PaymentStatusPage'
@@ -72,7 +72,7 @@ export function AppRoutes() {
           path="/login"
           element={
             <PublicOnlyRoute>
-              <LoginPage />
+              <AuthFlipCardPage />
             </PublicOnlyRoute>
           }
         />
@@ -80,11 +80,12 @@ export function AppRoutes() {
           path="/register"
           element={
             <PublicOnlyRoute>
-              <RegisterPage />
+              <AuthFlipCardPage />
             </PublicOnlyRoute>
           }
         />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
         {/* Protected Checkout & Gateway Verification Routes */}
         <Route

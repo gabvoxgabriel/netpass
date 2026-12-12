@@ -22,6 +22,11 @@ import {
   type UserRole,
 } from '@/types'
 
+interface SignOutOptions {
+  redirectTo?: string
+  state?: unknown
+}
+
 interface AuthContextValue {
   session: AuthSession | null
   user: AuthUser | null
@@ -29,6 +34,7 @@ interface AuthContextValue {
   role: UserRole | null
   isLoading: boolean
   isAuthenticated: boolean
+  isPasswordRecovery: boolean
   isAdmin: boolean
   isOwner: boolean
   login: (credentials: LoginCredentials) => Promise<AuthSession>
@@ -36,8 +42,18 @@ interface AuthContextValue {
     credentials: RegisterCredentials,
   ) => Promise<{ session: AuthSession | null; requiresConfirmation: boolean }>
   requestPasswordReset: (payload: ForgotPasswordPayload) => Promise<void>
-  signOut: () => Promise<void>
-  logout: () => Promise<void>
+  updatePassword: (newPassword: string) => Promise<void>
+  signOut: (options?: SignOutOptions) => Promise<void>
+  logout: (options?: SignOutOptions) => Promise<void>
+}
+
+function hasRecoveryUrlIndicator(): boolean {
+  if (typeof window === 'undefined') return false
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  if (hashParams.get('type') === 'recovery') return true
+  const searchParams = new URLSearchParams(window.location.search)
+  if (searchParams.get('type') === 'recovery') return true
+  return false
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -50,6 +66,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<AuthUser | null>(null)
   const [role, setRole] = useState<UserRole | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(() =>
+    hasRecoveryUrlIndicator(),
+  )
   const authVersionRef = useRef(0)
 
   const applySessionState = useCallback((nextSession: AuthSession | null) => {
@@ -88,21 +107,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       })
 
-    const unsubscribe = authService.subscribe((nextSession) => {
-      authVersionRef.current += 1
-      applySessionState(nextSession)
-      if (!nextSession) {
-        void queryClient.cancelQueries()
-        queryClient.clear()
-        clearPersistedAuthStorage()
-      }
-    })
+    const unsubscribe = authService.subscribe(
+      (nextSession) => {
+        authVersionRef.current += 1
+        applySessionState(nextSession)
+        if (!nextSession) {
+          setIsPasswordRecovery(false)
+          void queryClient.cancelQueries()
+          queryClient.clear()
+          clearPersistedAuthStorage()
+        }
+      },
+      {
+        onPasswordRecovery: () => {
+          setIsPasswordRecovery(true)
+          if (typeof window !== 'undefined' && window.location.pathname !== '/reset-password') {
+            navigate('/reset-password', { replace: true })
+          }
+        },
+      },
+    )
 
     return () => {
       active = false
       unsubscribe()
     }
-  }, [applySessionState, queryClient])
+  }, [applySessionState, navigate, queryClient])
 
   const login = useCallback(
     async (credentials: LoginCredentials) => {
@@ -130,22 +160,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await authService.requestPasswordReset(payload)
   }, [])
 
-  const signOut = useCallback(async () => {
-    authVersionRef.current += 1
-    try {
-      // 1. Revoke Supabase / mock session and broadcast sign-out to all open tabs.
-      await authService.signOut()
-    } finally {
-      // 2. Immediately reset all React auth state so no stale identity can remain rendered.
-      applySessionState(null)
-      // 3. Purge TanStack Query cache and any persisted auth/mock keys in browser storage.
-      void queryClient.cancelQueries()
-      queryClient.clear()
-      clearPersistedAuthStorage()
-      // 4. Redirect directly to /login replacing history so Back does not re-enter /app/*.
-      navigate('/login', { replace: true })
-    }
-  }, [applySessionState, navigate, queryClient])
+  const updatePassword = useCallback(async (newPassword: string) => {
+    await authService.updatePassword(newPassword)
+  }, [])
+
+  const signOut = useCallback(
+    async (options?: SignOutOptions) => {
+      authVersionRef.current += 1
+      try {
+        // 1. Revoke Supabase / mock session and broadcast sign-out to all open tabs.
+        await authService.signOut()
+      } finally {
+        // 2. Immediately reset all React auth state so no stale identity can remain rendered.
+        setIsPasswordRecovery(false)
+        applySessionState(null)
+        // 3. Purge TanStack Query cache and any persisted auth/mock keys in browser storage.
+        void queryClient.cancelQueries()
+        queryClient.clear()
+        clearPersistedAuthStorage()
+        // 4. Redirect directly to /login replacing history so Back does not re-enter /app/*.
+        navigate(options?.redirectTo ?? '/login', {
+          replace: true,
+          state: options?.state,
+        })
+      }
+    },
+    [applySessionState, navigate, queryClient],
+  )
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -155,15 +196,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role,
       isLoading,
       isAuthenticated: Boolean(session && user),
+      isPasswordRecovery,
       isAdmin: isAdminRole(role),
       isOwner: role === 'owner',
       login,
       register,
       requestPasswordReset,
+      updatePassword,
       signOut,
       logout: signOut,
     }),
-    [session, user, profile, role, isLoading, login, register, requestPasswordReset, signOut],
+    [
+      session,
+      user,
+      profile,
+      role,
+      isLoading,
+      isPasswordRecovery,
+      login,
+      register,
+      requestPasswordReset,
+      updatePassword,
+      signOut,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

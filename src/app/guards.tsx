@@ -18,11 +18,15 @@ function FullPageAuthSpinner() {
  * redirects unauthenticated visitors to `/login` while preserving `state.from`.
  */
 export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { session, user, isAuthenticated, isLoading } = useAuth()
+  const { session, user, isAuthenticated, isLoading, isPasswordRecovery } = useAuth()
   const location = useLocation()
 
   if (isLoading) {
     return <FullPageAuthSpinner />
+  }
+
+  if (isPasswordRecovery) {
+    return <Navigate to="/reset-password" replace />
   }
 
   if (!session || !user || !isAuthenticated) {
@@ -45,11 +49,15 @@ export function RoleRoute({
   allowedRoles: UserRole[]
   children: ReactNode
 }) {
-  const { session, user, isAuthenticated, isLoading } = useAuth()
+  const { session, user, isAuthenticated, isLoading, isPasswordRecovery } = useAuth()
   const location = useLocation()
 
   if (isLoading) {
     return <FullPageAuthSpinner />
+  }
+
+  if (isPasswordRecovery) {
+    return <Navigate to="/reset-password" replace />
   }
 
   if (!session || !isAuthenticated || !user) {
@@ -69,11 +77,15 @@ export function RoleRoute({
  * or default dashboard.
  */
 export function PublicOnlyRoute({ children }: { children: ReactNode }) {
-  const { session, user, isAuthenticated, isLoading } = useAuth()
+  const { session, user, isAuthenticated, isLoading, isPasswordRecovery } = useAuth()
   const location = useLocation()
 
   if (isLoading) {
     return <FullPageAuthSpinner />
+  }
+
+  if (isPasswordRecovery) {
+    return <Navigate to="/reset-password" replace />
   }
 
   if (session && isAuthenticated && user) {

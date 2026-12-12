@@ -35,10 +35,10 @@ const PORTAL_NAV_ITEMS = [
 ] as const
 
 export function PublicLayout() {
-  const { session, user, isAuthenticated, isAdmin } = useAuth()
+  const { session, user, isAuthenticated, isPasswordRecovery, isAdmin } = useAuth()
   const location = useLocation()
   const isOnline = useOnlineStatus()
-  const hasActiveSession = Boolean(session && user && isAuthenticated)
+  const hasActiveSession = Boolean(session && user && isAuthenticated && !isPasswordRecovery)
 
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
