@@ -41,6 +41,9 @@ export interface VoucherPackage {
 export interface PurchaseRecord {
   id: string
   transactionId?: string | null
+  purchaseIds?: string[]
+  quantity?: number
+  unitPriceKobo?: number
   reference: string
   userId: string
   packageId: string
@@ -57,18 +60,27 @@ export interface PurchaseRecord {
   failureReason?: string | null
 }
 
+export interface RetrievedVoucherCredential {
+  purchaseId: string
+  username: string
+  password: string
+}
+
 /**
- * Owned voucher returned ONLY by the ownership-checked `get-voucher` endpoint.
+ * Owned voucher(s) returned ONLY by the ownership-checked `get-voucher` endpoint.
  * Must NEVER be written to localStorage, URLs, logs, analytics, or service worker caches.
  */
 export interface RetrievedVoucher {
   purchaseId: string
+  transactionId?: string | null
   reference: string
   packageName: string
   dataAllowanceLabel: string
   validityLabel: string
+  quantity: number
   username: string
   password: string
+  vouchers: RetrievedVoucherCredential[]
   purchasedAt: string
   retrievedAt: string
   usageSteps: string[]

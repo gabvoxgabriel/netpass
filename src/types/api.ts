@@ -2,6 +2,7 @@ import type { PaymentStatus, RetrievedVoucher, VoucherStockStatus } from './doma
 
 export interface CreateCheckoutRequest {
   packageId: string
+  quantity?: number
   idempotencyKey: string
 }
 
@@ -10,6 +11,8 @@ export interface CreateCheckoutResponse {
   transactionId?: string
   reference: string
   status: PaymentStatus
+  quantity: number
+  unitPriceKobo?: number
   authoritativeAmountKobo: number
   packageId: string
   packageName: string
@@ -24,7 +27,9 @@ export interface CreateCheckoutResponse {
 }
 
 export interface GetVoucherRequest {
-  purchaseId: string
+  purchaseId?: string
+  transactionId?: string
+  purchaseIds?: string[]
 }
 
 export type GetVoucherResponse = RetrievedVoucher

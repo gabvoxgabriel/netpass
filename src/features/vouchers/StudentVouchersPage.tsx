@@ -73,32 +73,39 @@ export function StudentVouchersPage() {
         />
       ) : (
         <div className="space-y-5">
-          {fulfilledPurchases.map((purchase) => (
-            <div key={purchase.id} className="space-y-2">
-              <VoucherRevealCard
-                purchaseId={purchase.id}
-                reference={purchase.reference}
-                packageName={purchase.packageName}
-                dataAllowanceLabel={purchase.dataAllowanceLabel}
-                validityLabel={purchase.validityLabel}
-              />
-              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
-                <span>
-                  Purchased {formatDateTime(purchase.paidAt ?? purchase.createdAt)} •{' '}
-                  <strong className="tabular-nums text-navy">
-                    {formatNaira(purchase.amountKobo)}
-                  </strong>
-                </span>
-                <Link
-                  to={`/app/purchases/${purchase.id}`}
-                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                >
-                  View purchase receipt
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+          {fulfilledPurchases.map((purchase) => {
+            const qty = Math.max(1, purchase.quantity ?? purchase.purchaseIds?.length ?? 1)
+            return (
+              <div key={purchase.id} className="space-y-2">
+                <VoucherRevealCard
+                  purchaseId={purchase.id}
+                  transactionId={purchase.transactionId}
+                  purchaseIds={purchase.purchaseIds}
+                  quantity={qty}
+                  reference={purchase.reference}
+                  packageName={purchase.packageName}
+                  dataAllowanceLabel={purchase.dataAllowanceLabel}
+                  validityLabel={purchase.validityLabel}
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+                  <span>
+                    Purchased {formatDateTime(purchase.paidAt ?? purchase.createdAt)} •{' '}
+                    <strong className="tabular-nums text-navy">
+                      {formatNaira(purchase.amountKobo)}
+                    </strong>
+                    {qty > 1 ? ` (${qty} vouchers)` : ''}
+                  </span>
+                  <Link
+                    to={`/app/purchases/${purchase.transactionId ?? purchase.id}`}
+                    className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                  >
+                    View purchase receipt
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>

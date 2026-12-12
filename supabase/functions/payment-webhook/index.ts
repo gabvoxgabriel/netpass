@@ -17,6 +17,7 @@ interface TransactionRow {
   id: string
   user_id: string
   package_id: string
+  quantity?: number | null
   amount_kobo: number
   currency: string | null
   status: string
@@ -908,27 +909,35 @@ async function invokeReserveVoucherForOrder(
   transactionId: string,
   packageId: string,
   holdMinutes: number,
+  quantity: number,
 ): Promise<{ data: unknown; error: { code?: string; message?: string } | null }> {
   const signatureAttempts: Array<Record<string, unknown>> = [
     {
       p_transaction_id: transactionId,
       p_package_id: packageId,
       p_hold_minutes: holdMinutes,
+      p_quantity: quantity,
     },
     {
       p_transaction_id: transactionId,
       p_package_id: packageId,
-    },
-    {
-      transaction_id: transactionId,
-      package_id: packageId,
-      hold_minutes: holdMinutes,
-    },
-    {
-      transaction_id: transactionId,
-      package_id: packageId,
+      p_quantity: quantity,
     },
   ]
+
+  if (quantity === 1) {
+    signatureAttempts.push(
+      {
+        p_transaction_id: transactionId,
+        p_package_id: packageId,
+        p_hold_minutes: holdMinutes,
+      },
+      {
+        p_transaction_id: transactionId,
+        p_package_id: packageId,
+      },
+    )
+  }
 
   let lastResult: { data: unknown; error: { code?: string; message?: string } | null } = {
     data: null,
@@ -998,32 +1007,35 @@ function isStockOrReservationFailure(
   return false
 }
 
-function extractReservedVoucherId(rpcData: unknown): string | null {
+function extractReservedVoucherIds(rpcData: unknown): string[] {
   if (typeof rpcData === 'string' && rpcData.trim()) {
-    return rpcData.trim()
+    return [rpcData.trim()]
   }
   if (typeof rpcData === 'number' && Number.isFinite(rpcData)) {
-    return String(rpcData)
+    return [String(rpcData)]
   }
-  if (Array.isArray(rpcData) && rpcData.length > 0) {
-    return extractReservedVoucherId(rpcData[0])
+  if (Array.isArray(rpcData)) {
+    const ids: string[] = []
+    for (const item of rpcData) {
+      ids.push(...extractReservedVoucherIds(item))
+    }
+    return Array.from(new Set(ids))
   }
   const record = asRecord(rpcData)
   if (record) {
     const candidate =
+      record.voucher_ids ??
+      record.voucherIds ??
       record.voucher_id ??
       record.id ??
       record.reserved_voucher_id ??
       record.voucherId ??
       record.reserve_voucher_for_order
-    if (typeof candidate === 'string' && candidate.trim()) {
-      return candidate.trim()
-    }
-    if (typeof candidate === 'number' && Number.isFinite(candidate)) {
-      return String(candidate)
+    if (candidate !== undefined && candidate !== null) {
+      return extractReservedVoucherIds(candidate)
     }
   }
-  return null
+  return []
 }
 
 async function markFulfilmentException(
@@ -1061,21 +1073,21 @@ async function markFulfilmentException(
   }
 }
 
-async function loadPurchaseForTransaction(
+async function loadPurchasesForTransaction(
   supabaseAdmin: SupabaseClient,
   transactionId: string,
-): Promise<{ id: string; voucher_id: string | null } | null> {
+): Promise<Array<{ id: string; voucher_id: string | null }>> {
   const { data, error } = await supabaseAdmin
     .from('purchases')
     .select('id, voucher_id')
     .eq('transaction_id', transactionId)
-    .maybeSingle()
+    .order('created_at', { ascending: true })
 
-  if (error || !data) return null
-  return {
-    id: String(data.id),
-    voucher_id: data.voucher_id ? String(data.voucher_id) : null,
-  }
+  if (error || !data) return []
+  return data.map((row) => ({
+    id: String(row.id),
+    voucher_id: row.voucher_id ? String(row.voucher_id) : null,
+  }))
 }
 
 Deno.serve(async (req: Request) => {
@@ -1243,7 +1255,7 @@ Deno.serve(async (req: Request) => {
     const { data: txRow, error: txLookupError } = await supabaseAdmin
       .from('transactions')
       .select(
-        'id, user_id, package_id, amount_kobo, currency, status, provider, provider_reference, created_at, paid_at',
+        'id, user_id, package_id, quantity, amount_kobo, currency, status, provider, provider_reference, created_at, paid_at',
       )
       .eq('provider_reference', providerReference)
       .maybeSingle()
@@ -1507,15 +1519,19 @@ Deno.serve(async (req: Request) => {
 
     // 12. Protect already-finalized orders from duplicate fulfilment or status downgrade
     currentStep = 'guard_already_finalized'
+    const expectedQuantity = Math.max(1, Math.min(10, Number(tx.quantity ?? 1) || 1))
+
     if (tx.status === 'paid' && verified.outcome !== 'refunded') {
-      const existingPurchase = await loadPurchaseForTransaction(supabaseAdmin, tx.id)
+      const existingPurchases = await loadPurchasesForTransaction(supabaseAdmin, tx.id)
       await markPaymentEventProcessed(supabaseAdmin, providerEventId)
       return jsonResponse({
         ok: true,
         alreadyFinalized: true,
         status: 'paid',
         transactionId: tx.id,
-        purchaseId: existingPurchase?.id ?? null,
+        purchaseId: existingPurchases[0]?.id ?? null,
+        purchaseIds: existingPurchases.map((p) => p.id),
+        quantity: expectedQuantity,
         reference: tx.provider_reference,
       })
     }
@@ -1547,25 +1563,28 @@ Deno.serve(async (req: Request) => {
       currentStep = 'finalize_paid_order'
       const paidAt = verified.paidAt ?? new Date().toISOString()
 
-      // Ensure no existing purchase already fulfilled this transaction
-      const existingPurchase = await loadPurchaseForTransaction(supabaseAdmin, tx.id)
-      if (existingPurchase?.voucher_id) {
+      // Ensure no existing purchases already fulfilled this transaction
+      const existingPurchases = await loadPurchasesForTransaction(supabaseAdmin, tx.id)
+      const existingAssigned = existingPurchases.filter((p) => Boolean(p.voucher_id))
+      if (existingAssigned.length >= expectedQuantity) {
         await markPaymentEventProcessed(supabaseAdmin, providerEventId)
         return jsonResponse({
           ok: true,
           alreadyFinalized: true,
           status: 'paid',
           transactionId: tx.id,
-          purchaseId: existingPurchase.id,
+          purchaseId: existingAssigned[0].id,
+          purchaseIds: existingAssigned.map((p) => p.id),
+          quantity: expectedQuantity,
           reference: tx.provider_reference,
         })
       }
 
       let finalizeResult = await invokeFinalizePaidOrder(supabaseAdmin, tx, paidAt)
-      let newlyReservedVoucherId: string | null = null
+      let newlyReservedVoucherIds: string[] = []
 
       // If reservation expired before payment confirmation arrived, attempt one safe re-reservation
-      // before marking `fulfilment_exception`.
+      // for the full quantity before marking `fulfilment_exception`.
       if (
         finalizeResult.error &&
         isStockOrReservationFailure(finalizeResult.error.message, tx.status)
@@ -1576,26 +1595,28 @@ Deno.serve(async (req: Request) => {
           tx.id,
           tx.package_id,
           RE_RESERVE_HOLD_MINUTES,
+          expectedQuantity,
         )
 
-        newlyReservedVoucherId = extractReservedVoucherId(reReserveData)
+        newlyReservedVoucherIds = extractReservedVoucherIds(reReserveData)
 
         if (reReserveError) {
           console.error('[payment-webhook] Re-reservation attempt failed:', {
             step: 're_reserve_voucher',
             transactionId: tx.id,
+            quantity: expectedQuantity,
             reference: tx.provider_reference,
             dbCode: reReserveError.code ?? null,
             dbMessage: sanitizeForLog(reReserveError.message),
           })
-        } else if (newlyReservedVoucherId) {
+        } else if (newlyReservedVoucherIds.length >= expectedQuantity) {
           currentStep = 'finalize_paid_order_retry'
           finalizeResult = await invokeFinalizePaidOrder(supabaseAdmin, tx, paidAt)
         }
       }
 
       if (finalizeResult.error) {
-        if (newlyReservedVoucherId) {
+        if (newlyReservedVoucherIds.length > 0) {
           await releaseTransactionReservation(supabaseAdmin, tx.id)
         }
 
@@ -1640,9 +1661,9 @@ Deno.serve(async (req: Request) => {
 
       // Verify authoritative post-RPC state so we never treat an unassigned voucher as fulfilled
       currentStep = 'verify_post_finalize_state'
-      const [{ data: updatedTx, error: updatedTxError }, purchase] = await Promise.all([
+      const [{ data: updatedTx, error: updatedTxError }, purchases] = await Promise.all([
         supabaseAdmin.from('transactions').select('id, status').eq('id', tx.id).maybeSingle(),
-        loadPurchaseForTransaction(supabaseAdmin, tx.id),
+        loadPurchasesForTransaction(supabaseAdmin, tx.id),
       ])
 
       if (updatedTxError) {
@@ -1656,9 +1677,10 @@ Deno.serve(async (req: Request) => {
       }
 
       const finalTxStatus = typeof updatedTx?.status === 'string' ? updatedTx.status : null
+      const assignedPurchases = purchases.filter((p) => Boolean(p.voucher_id))
 
       if (finalTxStatus === 'fulfilment_exception') {
-        if (newlyReservedVoucherId) {
+        if (newlyReservedVoucherIds.length > 0) {
           await releaseTransactionReservation(supabaseAdmin, tx.id)
         }
         await markPaymentEventProcessed(supabaseAdmin, providerEventId)
@@ -1671,8 +1693,8 @@ Deno.serve(async (req: Request) => {
         })
       }
 
-      if (finalTxStatus !== 'paid' || !purchase || !purchase.voucher_id) {
-        if (newlyReservedVoucherId) {
+      if (finalTxStatus !== 'paid' || assignedPurchases.length < expectedQuantity) {
+        if (newlyReservedVoucherIds.length > 0) {
           await releaseTransactionReservation(supabaseAdmin, tx.id)
         }
         currentStep = 'mark_fulfilment_exception_post_rpc'
@@ -1687,8 +1709,8 @@ Deno.serve(async (req: Request) => {
               transactionId: tx.id,
               reference: tx.provider_reference,
               finalTxStatus,
-              hasPurchase: Boolean(purchase),
-              hasVoucherId: Boolean(purchase?.voucher_id),
+              expectedQuantity,
+              assignedPurchasesCount: assignedPurchases.length,
               dbCode: marked.errorCode ?? null,
               dbMessage: marked.errorMessage ?? null,
             },
@@ -1702,7 +1724,7 @@ Deno.serve(async (req: Request) => {
           transactionId: tx.id,
           reference: tx.provider_reference,
           message:
-            'Payment confirmed without an assigned voucher; marked as fulfilment_exception for review.',
+            'Payment confirmed without all assigned vouchers; marked as fulfilment_exception for review.',
         })
       }
 
@@ -1711,7 +1733,9 @@ Deno.serve(async (req: Request) => {
         ok: true,
         status: 'paid',
         transactionId: tx.id,
-        purchaseId: purchase.id,
+        purchaseId: assignedPurchases[0].id,
+        purchaseIds: assignedPurchases.map((p) => p.id),
+        quantity: expectedQuantity,
         reference: tx.provider_reference,
       })
     }

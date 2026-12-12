@@ -42,9 +42,9 @@ export function StudentDashboardPage() {
   })
 
   const allPurchases = purchases ?? []
-  const confirmedVouchersCount = allPurchases.filter(
-    (p) => p.status === 'paid' && p.voucherAssigned,
-  ).length
+  const confirmedVouchersCount = allPurchases
+    .filter((p) => p.status === 'paid' && p.voucherAssigned)
+    .reduce((sum, p) => sum + Math.max(1, p.quantity ?? p.purchaseIds?.length ?? 1), 0)
   const attentionCount = allPurchases.filter(
     (p) =>
       p.status === 'pending' ||
@@ -186,76 +186,100 @@ export function StudentDashboardPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {allPurchases.map((purchase) => (
-                      <TableRow key={purchase.id}>
-                        <TableCell>
-                          <p className="font-medium text-navy">{purchase.packageName}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {purchase.dataAllowanceLabel} • {purchase.validityLabel}
-                          </p>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          {purchase.reference}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                          {formatDateTime(purchase.createdAt)}
-                        </TableCell>
-                        <TableCell className="tabular-nums font-semibold text-navy">
-                          {formatNaira(purchase.amountKobo)}
-                        </TableCell>
-                        <TableCell>
-                          <PaymentStatusBadge status={purchase.status} />
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button asChild size="sm" variant="outline">
-                            <Link to={`/app/purchases/${purchase.id}`}>
-                              {purchase.status === 'paid' && purchase.voucherAssigned
-                                ? 'View voucher'
-                                : 'Details'}
-                            </Link>
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                    {allPurchases.map((purchase) => {
+                      const qty = Math.max(1, purchase.quantity ?? purchase.purchaseIds?.length ?? 1)
+                      return (
+                        <TableRow key={purchase.id}>
+                          <TableCell>
+                            <p className="font-medium text-navy">
+                              {purchase.packageName}
+                              {qty > 1 && (
+                                <span className="ml-1.5 inline-flex items-center rounded bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-primary">
+                                  ×{qty}
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {purchase.dataAllowanceLabel} • {purchase.validityLabel}
+                            </p>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {purchase.reference}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                            {formatDateTime(purchase.createdAt)}
+                          </TableCell>
+                          <TableCell className="tabular-nums font-semibold text-navy">
+                            {formatNaira(purchase.amountKobo)}
+                          </TableCell>
+                          <TableCell>
+                            <PaymentStatusBadge status={purchase.status} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button asChild size="sm" variant="outline">
+                              <Link to={`/app/purchases/${purchase.transactionId ?? purchase.id}`}>
+                                {purchase.status === 'paid' && purchase.voucherAssigned
+                                  ? qty > 1
+                                    ? `View ${qty} vouchers`
+                                    : 'View voucher'
+                                  : 'Details'}
+                              </Link>
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
                   </TableBody>
                 </Table>
               </div>
 
               {/* Mobile Stacked Cards (zero horizontal overflow on narrow viewports) */}
               <div className="divide-y divide-border sm:hidden">
-                {allPurchases.map((purchase) => (
-                  <div key={purchase.id} className="space-y-2.5 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-semibold text-navy">{purchase.packageName}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {purchase.dataAllowanceLabel} • {purchase.validityLabel}
-                        </p>
+                {allPurchases.map((purchase) => {
+                  const qty = Math.max(1, purchase.quantity ?? purchase.purchaseIds?.length ?? 1)
+                  return (
+                    <div key={purchase.id} className="space-y-2.5 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-semibold text-navy">
+                            {purchase.packageName}
+                            {qty > 1 && (
+                              <span className="ml-1.5 inline-flex items-center rounded bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-primary">
+                                ×{qty}
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {purchase.dataAllowanceLabel} • {purchase.validityLabel}
+                          </p>
+                        </div>
+                        <span className="tabular-nums text-sm font-bold text-navy">
+                          {formatNaira(purchase.amountKobo)}
+                        </span>
                       </div>
-                      <span className="tabular-nums text-sm font-bold text-navy">
-                        {formatNaira(purchase.amountKobo)}
-                      </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <PaymentStatusBadge status={purchase.status} />
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {purchase.reference}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-xs text-muted-foreground">
+                          {formatDateTime(purchase.createdAt)}
+                        </span>
+                        <Button asChild size="sm" variant="outline">
+                          <Link to={`/app/purchases/${purchase.transactionId ?? purchase.id}`}>
+                            {purchase.status === 'paid' && purchase.voucherAssigned
+                              ? qty > 1
+                                ? `View ${qty} vouchers`
+                                : 'View voucher'
+                              : 'Inspect'}
+                          </Link>
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <PaymentStatusBadge status={purchase.status} />
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {purchase.reference}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between pt-1">
-                      <span className="text-xs text-muted-foreground">
-                        {formatDateTime(purchase.createdAt)}
-                      </span>
-                      <Button asChild size="sm" variant="outline">
-                        <Link to={`/app/purchases/${purchase.id}`}>
-                          {purchase.status === 'paid' && purchase.voucherAssigned
-                            ? 'View voucher'
-                            : 'Inspect'}
-                        </Link>
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </>
           )}

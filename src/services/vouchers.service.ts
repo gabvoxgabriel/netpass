@@ -2,7 +2,7 @@ import { env } from '@/lib/env'
 import { getSupabaseClient } from '@/lib/supabase'
 import { MOCK_OWNED_VOUCHERS } from '@/mocks/data'
 import { mockStore } from '@/mocks/store'
-import type { GetVoucherResponse } from '@/types'
+import type { GetVoucherRequest, GetVoucherResponse, RetrievedVoucherCredential } from '@/types'
 
 const DEFAULT_USAGE_STEPS = [
   'Connect your device to the OAU INTECU campus Wi-Fi network.',
@@ -11,16 +11,54 @@ const DEFAULT_USAGE_STEPS = [
   'Click Connect. Your voucher remains saved in your NETPASS account.',
 ]
 
+function normalizeVoucherItems(
+  raw: Record<string, unknown>,
+  fallbackPurchaseId: string,
+): RetrievedVoucherCredential[] {
+  const items: RetrievedVoucherCredential[] = []
+
+  if (Array.isArray(raw.vouchers)) {
+    for (const entry of raw.vouchers) {
+      if (!entry || typeof entry !== 'object') continue
+      const rec = entry as Record<string, unknown>
+      const rawUser = rec.code ?? rec.username
+      const rawPass = rec.password
+      const username = typeof rawUser === 'string' ? rawUser.trim() : ''
+      const password = typeof rawPass === 'string' ? rawPass.trim() : ''
+      if (username && password) {
+        items.push({
+          purchaseId: String(rec.purchaseId ?? rec.purchase_id ?? fallbackPurchaseId),
+          username,
+          password,
+        })
+      }
+    }
+  }
+
+  if (items.length === 0) {
+    const rawUsername = raw.code ?? raw.username
+    const rawPassword = raw.password
+    const username = typeof rawUsername === 'string' ? rawUsername.trim() : ''
+    const password = typeof rawPassword === 'string' ? rawPassword.trim() : ''
+    if (username && password) {
+      items.push({
+        purchaseId: String(raw.purchaseId ?? raw.purchase_id ?? fallbackPurchaseId),
+        username,
+        password,
+      })
+    }
+  }
+
+  return items
+}
+
 function normalizeVoucherResponse(
   raw: Record<string, unknown>,
   fallbackPurchaseId: string,
 ): GetVoucherResponse {
-  const rawUsername = raw.code ?? raw.username
-  const rawPassword = raw.password
-  const username = typeof rawUsername === 'string' ? rawUsername.trim() : ''
-  const password = typeof rawPassword === 'string' ? rawPassword.trim() : ''
+  const vouchers = normalizeVoucherItems(raw, fallbackPurchaseId)
 
-  if (!username || !password) {
+  if (vouchers.length === 0) {
     throw new Error('Voucher credentials are incomplete. Please contact campus support.')
   }
 
@@ -37,16 +75,22 @@ function normalizeVoucherResponse(
     throw new Error('Voucher response is missing its purchase date. Please contact campus support.')
   }
 
+  const primary = vouchers[0]
+  const rawTxId = raw.transactionId ?? raw.transaction_id
+
   return {
-    purchaseId: String(raw.purchaseId ?? raw.purchase_id ?? fallbackPurchaseId),
+    purchaseId: String(raw.purchaseId ?? raw.purchase_id ?? primary.purchaseId),
+    transactionId: typeof rawTxId === 'string' && rawTxId.trim() ? rawTxId.trim() : null,
     reference: String(raw.reference ?? ''),
     packageName: String(raw.packageName ?? raw.package_name ?? 'INTECU Internet Pass'),
     dataAllowanceLabel: String(
       raw.dataAllowanceLabel ?? raw.data_allowance_label ?? raw.data_allowance ?? 'Straight Access',
     ),
     validityLabel: String(raw.validityLabel ?? raw.validity_label ?? raw.validity ?? ''),
-    username,
-    password,
+    quantity: vouchers.length,
+    username: primary.username,
+    password: primary.password,
+    vouchers,
     purchasedAt: rawPurchasedAt,
     retrievedAt: String(raw.retrievedAt ?? raw.retrieved_at ?? now),
     usageSteps,
@@ -103,16 +147,19 @@ async function extractVoucherFunctionError(error: unknown): Promise<string> {
  *   URLs, logs, analytics, or service worker caches.
  */
 export const vouchersService = {
-  async getOwnedVoucher(purchaseId: string): Promise<GetVoucherResponse> {
+  async getOwnedVouchers(request: GetVoucherRequest): Promise<GetVoucherResponse> {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       throw new Error(
         'Voucher retrieval requires an active internet connection. Reconnect to securely fetch your voucher.',
       )
     }
 
-    const cleanPurchaseId = purchaseId.trim()
-    if (!cleanPurchaseId) {
-      throw new Error('Missing purchase ID for voucher retrieval.')
+    const cleanPurchaseId = request.purchaseId?.trim() || ''
+    const cleanTransactionId = request.transactionId?.trim() || ''
+    const siblingPurchaseIds = (request.purchaseIds ?? []).map((id) => id.trim()).filter(Boolean)
+
+    if (!cleanPurchaseId && !cleanTransactionId) {
+      throw new Error('Missing purchase or transaction ID for voucher retrieval.')
     }
 
     if (env.useMockAdapter) {
@@ -122,7 +169,10 @@ export const vouchersService = {
       }
 
       const purchase = mockStore.purchases.find(
-        (p) => p.id === cleanPurchaseId && p.userId === session.user.id,
+        (p) =>
+          (p.id === cleanPurchaseId ||
+            (cleanTransactionId && p.transactionId === cleanTransactionId)) &&
+          p.userId === session.user.id,
       )
       if (!purchase) {
         throw new Error('You do not have access to this purchase.')
@@ -134,13 +184,25 @@ export const vouchersService = {
         )
       }
 
-      const fixture = MOCK_OWNED_VOUCHERS[cleanPurchaseId]
+      const fixture = MOCK_OWNED_VOUCHERS[purchase.id]
       if (!fixture) {
         throw new Error('Voucher record could not be retrieved from the backend.')
       }
 
+      const vouchers = fixture.vouchers?.length
+        ? fixture.vouchers
+        : [
+            {
+              purchaseId: fixture.purchaseId,
+              username: fixture.username,
+              password: fixture.password,
+            },
+          ]
+
       return {
         ...fixture,
+        quantity: vouchers.length,
+        vouchers,
         retrievedAt: new Date().toISOString(),
       }
     }
@@ -159,26 +221,60 @@ export const vouchersService = {
       throw new Error('Unauthorized. Please sign in to retrieve your voucher.')
     }
 
-    // Invoke Supabase Edge Function `get-voucher`.
-    // Server responsibilities:
-    // 1. Validate caller JWT and confirm `purchase.user_id === user.id`.
-    // 2. Confirm the order is paid and an assigned sold voucher exists.
-    // 3. Return ONLY the assigned voucher's username (`code`), `password`, `purchaseId`,
-    //    `packageName`, and `purchasedAt` with `Cache-Control: no-store`.
-    const { data, error } = await supabase.functions.invoke<Record<string, unknown>>(
-      'get-voucher',
-      {
-        body: { purchaseId: cleanPurchaseId },
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
+    const invokeForIds = async (body: { purchaseId?: string; transactionId?: string }) => {
+      const { data, error } = await supabase.functions.invoke<Record<string, unknown>>(
+        'get-voucher',
+        {
+          body,
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+          },
         },
-      },
-    )
+      )
 
-    if (error || !data) {
-      throw new Error(await extractVoucherFunctionError(error))
+      if (error || !data) {
+        throw new Error(await extractVoucherFunctionError(error))
+      }
+
+      return normalizeVoucherResponse(data, body.purchaseId ?? cleanPurchaseId ?? cleanTransactionId)
     }
 
-    return normalizeVoucherResponse(data, cleanPurchaseId)
+    // Invoke Supabase Edge Function `get-voucher` with ownership verification and Cache-Control: no-store.
+    const primaryResponse = await invokeForIds({
+      purchaseId: cleanPurchaseId || undefined,
+      transactionId: cleanTransactionId || undefined,
+    })
+
+    // Backward-compatibility safeguard: if an older deployed `get-voucher` only returned 1 voucher
+    // for a multi-voucher order, fetch any remaining sibling purchaseIds and merge cleanly.
+    const returnedIds = new Set(primaryResponse.vouchers.map((v) => v.purchaseId))
+    const missingSiblingIds = siblingPurchaseIds.filter((id) => !returnedIds.has(id))
+
+    if (missingSiblingIds.length > 0) {
+      const siblingResults = await Promise.all(
+        missingSiblingIds.map((id) => invokeForIds({ purchaseId: id })),
+      )
+      const mergedVouchers = [...primaryResponse.vouchers]
+      for (const res of siblingResults) {
+        for (const item of res.vouchers) {
+          if (!returnedIds.has(item.purchaseId)) {
+            returnedIds.add(item.purchaseId)
+            mergedVouchers.push(item)
+          }
+        }
+      }
+
+      return {
+        ...primaryResponse,
+        quantity: mergedVouchers.length,
+        vouchers: mergedVouchers,
+      }
+    }
+
+    return primaryResponse
+  },
+
+  async getOwnedVoucher(purchaseId: string): Promise<GetVoucherResponse> {
+    return this.getOwnedVouchers({ purchaseId })
   },
 }

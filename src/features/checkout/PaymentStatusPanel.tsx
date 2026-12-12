@@ -44,6 +44,8 @@ export function PaymentStatusPanel({
   pollLimitReached = false,
 }: PaymentStatusPanelProps) {
   const [copiedRef, setCopiedRef] = useState(false)
+  const quantity = Math.max(1, purchase.quantity ?? purchase.purchaseIds?.length ?? 1)
+  const unitPriceKobo = purchase.unitPriceKobo ?? Math.round(purchase.amountKobo / quantity)
 
   const handleCopyReference = async () => {
     const ok = await copyToClipboard(purchase.reference)
@@ -103,10 +105,16 @@ export function PaymentStatusPanel({
       {purchase.status === 'paid' && purchase.voucherAssigned && (
         <Alert variant="success">
           <CheckCircle2 className="h-4 w-4" />
-          <AlertTitle>Payment confirmed — voucher ready</AlertTitle>
+          <AlertTitle>
+            {quantity > 1
+              ? `Payment confirmed — ${quantity} vouchers ready`
+              : 'Payment confirmed — voucher ready'}
+          </AlertTitle>
           <AlertDescription>
-            Your payment has been verified by the backend. Your voucher is ready below and saved in
-            your NETPASS account under My Vouchers.
+            Your payment has been verified by the backend. Your{' '}
+            {quantity > 1 ? `${quantity} vouchers are` : 'voucher is'} ready below and saved in
+            your NETPASS account under My Vouchers. Save your voucher now so you can access it even
+            when offline.
           </AlertDescription>
         </Alert>
       )}
@@ -170,6 +178,9 @@ export function PaymentStatusPanel({
       {purchase.status === 'paid' && purchase.voucherAssigned && (
         <VoucherRevealCard
           purchaseId={purchase.id}
+          transactionId={purchase.transactionId}
+          purchaseIds={purchase.purchaseIds}
+          quantity={quantity}
           reference={purchase.reference}
           packageName={purchase.packageName}
           dataAllowanceLabel={purchase.dataAllowanceLabel}
@@ -215,12 +226,25 @@ export function PaymentStatusPanel({
               <dt className="text-xs text-muted-foreground">Amount</dt>
               <dd className="mt-1 tabular-nums font-semibold text-navy">
                 {formatNaira(purchase.amountKobo)}
+                {quantity > 1 && (
+                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                    ({formatNaira(unitPriceKobo)} × {quantity})
+                  </span>
+                )}
               </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Package</dt>
               <dd className="mt-1 font-medium text-navy">
-                {purchase.packageName} ({purchase.dataAllowanceLabel} • {purchase.validityLabel})
+                {purchase.packageName}
+                {quantity > 1 ? ` × ${quantity}` : ''} ({purchase.dataAllowanceLabel} •{' '}
+                {purchase.validityLabel})
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Quantity</dt>
+              <dd className="mt-1 tabular-nums font-medium text-navy">
+                {quantity} {quantity === 1 ? 'voucher' : 'vouchers'}
               </dd>
             </div>
             <div>

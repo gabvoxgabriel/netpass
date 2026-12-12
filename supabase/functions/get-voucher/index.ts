@@ -11,6 +11,8 @@ const BASE_RESPONSE_HEADERS: Record<string, string> = {
 interface GetVoucherBody {
   purchaseId?: unknown
   purchase_id?: unknown
+  transactionId?: unknown
+  transaction_id?: unknown
 }
 
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
@@ -48,43 +50,78 @@ function nonEmptyString(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null
 }
 
-async function extractPurchaseId(
-  req: Request,
-): Promise<{ purchaseId: string | null; invalidJson: boolean }> {
+async function extractLookupIds(req: Request): Promise<{
+  purchaseId: string | null
+  transactionId: string | null
+  invalidJson: boolean
+}> {
   const url = new URL(req.url)
-  const fromQuery =
+  const queryPurchaseId =
     nonEmptyString(url.searchParams.get('purchaseId')) ??
     nonEmptyString(url.searchParams.get('purchase_id'))
+  const queryTransactionId =
+    nonEmptyString(url.searchParams.get('transactionId')) ??
+    nonEmptyString(url.searchParams.get('transaction_id'))
 
   if (req.method === 'GET') {
-    return { purchaseId: fromQuery, invalidJson: false }
+    return {
+      purchaseId: queryPurchaseId,
+      transactionId: queryTransactionId,
+      invalidJson: false,
+    }
   }
 
   let rawText = ''
   try {
     rawText = await req.text()
   } catch {
-    return { purchaseId: fromQuery, invalidJson: !fromQuery }
+    return {
+      purchaseId: queryPurchaseId,
+      transactionId: queryTransactionId,
+      invalidJson: !queryPurchaseId && !queryTransactionId,
+    }
   }
 
   if (!rawText.trim()) {
-    return { purchaseId: fromQuery, invalidJson: false }
+    return {
+      purchaseId: queryPurchaseId,
+      transactionId: queryTransactionId,
+      invalidJson: false,
+    }
   }
 
   let body: GetVoucherBody
   try {
     body = JSON.parse(rawText) as GetVoucherBody
   } catch {
-    return { purchaseId: fromQuery, invalidJson: !fromQuery }
+    return {
+      purchaseId: queryPurchaseId,
+      transactionId: queryTransactionId,
+      invalidJson: !queryPurchaseId && !queryTransactionId,
+    }
   }
 
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return { purchaseId: fromQuery, invalidJson: !fromQuery }
+    return {
+      purchaseId: queryPurchaseId,
+      transactionId: queryTransactionId,
+      invalidJson: !queryPurchaseId && !queryTransactionId,
+    }
   }
 
-  const fromBody = nonEmptyString(body.purchaseId) ?? nonEmptyString(body.purchase_id)
-  return { purchaseId: fromBody ?? fromQuery, invalidJson: false }
+  const bodyPurchaseId = nonEmptyString(body.purchaseId) ?? nonEmptyString(body.purchase_id)
+  const bodyTransactionId =
+    nonEmptyString(body.transactionId) ?? nonEmptyString(body.transaction_id)
+
+  return {
+    purchaseId: bodyPurchaseId ?? queryPurchaseId,
+    transactionId: bodyTransactionId ?? queryTransactionId,
+    invalidJson: false,
+  }
 }
+
+const PURCHASE_LOOKUP_SELECT =
+  'id, transaction_id, user_id, package_id, voucher_id, created_at, packages(id, name, data_allowance, validity), transactions(id, user_id, status, provider_reference, paid_at, created_at)'
 
 Deno.serve(async (req: Request) => {
   // 1. Handle CORS preflight with explicit Cache-Control: no-store
@@ -127,53 +164,118 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: 'Unauthorized: invalid or expired session token.' }, 401)
   }
 
-  // 3. Read purchaseId from request body or query string
-  const { purchaseId, invalidJson } = await extractPurchaseId(req)
+  // 3. Read purchaseId and/or transactionId from request body or query string
+  const { purchaseId, transactionId, invalidJson } = await extractLookupIds(req)
   if (invalidJson) {
     return jsonResponse({ error: 'Invalid JSON request body.' }, 400)
   }
 
-  if (!purchaseId || purchaseId.length > 128) {
-    return jsonResponse({ error: 'Missing or invalid purchaseId.' }, 400)
+  if (
+    (!purchaseId && !transactionId) ||
+    (purchaseId && purchaseId.length > 128) ||
+    (transactionId && transactionId.length > 128)
+  ) {
+    return jsonResponse({ error: 'Missing or invalid purchaseId or transactionId.' }, 400)
   }
 
-  // 4. Query public.purchases using the service-role client (without user_id filter so we can distinguish 404 vs 403)
-  const { data: purchaseRow, error: purchaseError } = await supabaseAdmin
-    .from('purchases')
-    .select(
-      'id, transaction_id, user_id, package_id, voucher_id, created_at, packages(id, name), transactions(id, user_id, status, paid_at, created_at)',
-    )
-    .eq('id', purchaseId)
-    .maybeSingle()
+  // 4. Load target purchase row(s) using service-role client (without user_id filter to distinguish 404 vs 403)
+  let purchaseRecords: Array<Record<string, unknown>> = []
 
-  if (purchaseError) {
-    if (purchaseError.code === '22P02') {
-      return jsonResponse({ error: 'Purchase not found.' }, 404)
+  if (transactionId) {
+    const { data, error } = await supabaseAdmin
+      .from('purchases')
+      .select(PURCHASE_LOOKUP_SELECT)
+      .eq('transaction_id', transactionId)
+      .order('created_at', { ascending: true })
+
+    if (error) {
+      if (error.code === '22P02') {
+        return jsonResponse({ error: 'Purchase not found.' }, 404)
+      }
+      return jsonResponse({ error: 'Unable to verify purchase record right now.' }, 500)
     }
-    return jsonResponse({ error: 'Unable to verify purchase record right now.' }, 500)
+
+    purchaseRecords = (data ?? []) as unknown as Array<Record<string, unknown>>
+  } else if (purchaseId) {
+    const { data: byIdRow, error: byIdError } = await supabaseAdmin
+      .from('purchases')
+      .select(PURCHASE_LOOKUP_SELECT)
+      .eq('id', purchaseId)
+      .maybeSingle()
+
+    if (byIdError) {
+      if (byIdError.code === '22P02') {
+        return jsonResponse({ error: 'Purchase not found.' }, 404)
+      }
+      return jsonResponse({ error: 'Unable to verify purchase record right now.' }, 500)
+    }
+
+    if (byIdRow) {
+      const firstRecord = byIdRow as unknown as Record<string, unknown>
+      const ownerId = nonEmptyString(firstRecord.user_id)
+      if (!ownerId || ownerId !== user.id) {
+        return jsonResponse({ error: 'Forbidden: you do not have access to this purchase.' }, 403)
+      }
+
+      const resolvedTxId = nonEmptyString(firstRecord.transaction_id)
+      if (resolvedTxId) {
+        const { data: siblingRows, error: siblingError } = await supabaseAdmin
+          .from('purchases')
+          .select(PURCHASE_LOOKUP_SELECT)
+          .eq('transaction_id', resolvedTxId)
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: true })
+
+        if (!siblingError && siblingRows && siblingRows.length > 0) {
+          purchaseRecords = siblingRows as unknown as Array<Record<string, unknown>>
+        } else {
+          purchaseRecords = [firstRecord]
+        }
+      } else {
+        purchaseRecords = [firstRecord]
+      }
+    } else {
+      // Allow looking up by transaction_id passed in purchaseId parameter (Novac redirect path)
+      const { data: byTxRows, error: byTxError } = await supabaseAdmin
+        .from('purchases')
+        .select(PURCHASE_LOOKUP_SELECT)
+        .eq('transaction_id', purchaseId)
+        .order('created_at', { ascending: true })
+
+      if (byTxError) {
+        if (byTxError.code === '22P02') {
+          return jsonResponse({ error: 'Purchase not found.' }, 404)
+        }
+        return jsonResponse({ error: 'Unable to verify purchase record right now.' }, 500)
+      }
+
+      purchaseRecords = (byTxRows ?? []) as unknown as Array<Record<string, unknown>>
+    }
   }
 
-  if (!purchaseRow) {
+  if (purchaseRecords.length === 0) {
     return jsonResponse({ error: 'Purchase not found.' }, 404)
   }
 
-  const purchaseRecord = purchaseRow as unknown as Record<string, unknown>
-
-  // 5. Verify ownership: purchase.user_id === user.id
-  const purchaseOwnerId = nonEmptyString(purchaseRecord.user_id)
-  if (!purchaseOwnerId || purchaseOwnerId !== user.id) {
-    return jsonResponse({ error: 'Forbidden: you do not have access to this purchase.' }, 403)
+  // 5. Verify strict ownership for every purchase row
+  for (const row of purchaseRecords) {
+    const ownerId = nonEmptyString(row.user_id)
+    if (!ownerId || ownerId !== user.id) {
+      return jsonResponse({ error: 'Forbidden: you do not have access to this purchase.' }, 403)
+    }
   }
 
-  // 6. Verify the underlying transaction is paid and belongs to the same student
-  let transaction = pickJoinedRecord(purchaseRecord.transactions)
-  const transactionId = nonEmptyString(purchaseRecord.transaction_id)
+  const primaryPurchase = purchaseRecords[0]
+  const resolvedTransactionId = nonEmptyString(primaryPurchase.transaction_id)
 
-  if (!transaction && transactionId) {
+  // 6. Verify the underlying transaction is paid and belongs to the same student
+  let transaction = pickJoinedRecord(primaryPurchase.transactions)
+
+  if (!transaction && resolvedTransactionId) {
     const { data: txRow, error: txError } = await supabaseAdmin
       .from('transactions')
-      .select('id, user_id, status, paid_at, created_at')
-      .eq('id', transactionId)
+      .select('id, user_id, status, provider_reference, paid_at, created_at')
+      .eq('id', resolvedTransactionId)
       .maybeSingle()
 
     if (txError) {
@@ -202,83 +304,126 @@ Deno.serve(async (req: Request) => {
     )
   }
 
-  // 7. Verify an assigned voucher exists and fetch ONLY that single assigned sold voucher
-  const voucherId = nonEmptyString(purchaseRecord.voucher_id)
-  if (!voucherId) {
-    return jsonResponse(
-      { error: 'A voucher has not been assigned to this purchase yet.' },
-      409,
-    )
+  // 7. Fetch ONLY the assigned sold vouchers linked to these purchase rows
+  const voucherIds: string[] = []
+  for (const row of purchaseRecords) {
+    const vId = nonEmptyString(row.voucher_id)
+    if (!vId) {
+      return jsonResponse(
+        { error: 'A voucher has not been assigned to this purchase yet.' },
+        409,
+      )
+    }
+    voucherIds.push(vId)
   }
 
-  const { data: voucherRow, error: voucherError } = await supabaseAdmin
+  const { data: voucherRows, error: voucherError } = await supabaseAdmin
     .from('vouchers')
     .select('id, package_id, code, password, status')
-    .eq('id', voucherId)
-    .maybeSingle()
+    .in('id', voucherIds)
 
   if (voucherError) {
     return jsonResponse({ error: 'Unable to retrieve assigned voucher credentials.' }, 500)
   }
 
-  if (!voucherRow) {
-    return jsonResponse({ error: 'Assigned voucher record not found.' }, 404)
+  const voucherById = new Map<string, Record<string, unknown>>()
+  for (const row of voucherRows ?? []) {
+    const rec = row as unknown as Record<string, unknown>
+    const id = nonEmptyString(rec.id)
+    if (id) voucherById.set(id, rec)
   }
 
-  const voucherRecord = voucherRow as unknown as Record<string, unknown>
-  const voucherStatus = nonEmptyString(voucherRecord.status)?.toLowerCase() ?? ''
+  const resolvedVouchers: Array<{
+    purchaseId: string
+    code: string
+    username: string
+    password: string
+  }> = []
 
-  // Strictly refuse to expose unused (`available`), `reserved`, or `disabled` voucher stock.
-  if (voucherStatus !== 'sold') {
-    const message =
-      voucherStatus === 'disabled'
-        ? 'This voucher has been disabled. Please contact campus support.'
-        : 'Assigned voucher is not ready for delivery. Please contact campus support.'
-    return jsonResponse({ error: message }, 409)
+  for (const row of purchaseRecords) {
+    const pId = String(row.id)
+    const vId = nonEmptyString(row.voucher_id)
+    const voucherRecord = vId ? voucherById.get(vId) : null
+
+    if (!voucherRecord) {
+      return jsonResponse({ error: 'Assigned voucher record not found.' }, 404)
+    }
+
+    const voucherStatus = nonEmptyString(voucherRecord.status)?.toLowerCase() ?? ''
+
+    // Strictly refuse to expose unused (`available`), `reserved`, or `disabled` voucher stock.
+    if (voucherStatus !== 'sold') {
+      const message =
+        voucherStatus === 'disabled'
+          ? 'This voucher has been disabled. Please contact campus support.'
+          : 'Assigned voucher is not ready for delivery. Please contact campus support.'
+      return jsonResponse({ error: message }, 409)
+    }
+
+    const purchasePackageId = nonEmptyString(row.package_id)
+    const voucherPackageId = nonEmptyString(voucherRecord.package_id)
+    if (purchasePackageId && voucherPackageId && purchasePackageId !== voucherPackageId) {
+      return jsonResponse(
+        { error: 'Voucher assignment mismatch detected. Please contact campus support.' },
+        409,
+      )
+    }
+
+    const code = nonEmptyString(voucherRecord.code)
+    const password = nonEmptyString(voucherRecord.password)
+    if (!code || !password) {
+      return jsonResponse(
+        { error: 'Voucher credentials are incomplete. Please contact campus support.' },
+        500,
+      )
+    }
+
+    resolvedVouchers.push({
+      purchaseId: pId,
+      code,
+      username: code,
+      password,
+    })
   }
 
-  const purchasePackageId = nonEmptyString(purchaseRecord.package_id)
-  const voucherPackageId = nonEmptyString(voucherRecord.package_id)
-  if (purchasePackageId && voucherPackageId && purchasePackageId !== voucherPackageId) {
-    return jsonResponse(
-      { error: 'Voucher assignment mismatch detected. Please contact campus support.' },
-      409,
-    )
-  }
-
-  const code = nonEmptyString(voucherRecord.code)
-  const password = nonEmptyString(voucherRecord.password)
-  if (!code || !password) {
-    return jsonResponse(
-      { error: 'Voucher credentials are incomplete. Please contact campus support.' },
-      500,
-    )
-  }
-
-  // 8. Resolve package name and purchase timestamp
-  let pkg = pickJoinedRecord(purchaseRecord.packages)
-  if (!pkg && purchasePackageId) {
+  // 8. Resolve package metadata and purchase timestamp
+  let pkg = pickJoinedRecord(primaryPurchase.packages)
+  const primaryPackageId = nonEmptyString(primaryPurchase.package_id)
+  if (!pkg && primaryPackageId) {
     const { data: pkgRow } = await supabaseAdmin
       .from('packages')
-      .select('id, name')
-      .eq('id', purchasePackageId)
+      .select('id, name, data_allowance, validity')
+      .eq('id', primaryPackageId)
       .maybeSingle()
     pkg = pkgRow ? (pkgRow as unknown as Record<string, unknown>) : null
   }
 
   const packageName = nonEmptyString(pkg?.name) ?? 'INTECU Internet Pass'
+  const dataAllowanceLabel = nonEmptyString(pkg?.data_allowance) ?? 'Straight Access'
+  const validityLabel = nonEmptyString(pkg?.validity) ?? ''
+  const reference =
+    nonEmptyString(transaction.provider_reference) ?? resolvedTransactionId ?? String(primaryPurchase.id)
   const purchasedAt =
     nonEmptyString(transaction.paid_at) ??
-    nonEmptyString(purchaseRecord.created_at) ??
+    nonEmptyString(primaryPurchase.created_at) ??
     nonEmptyString(transaction.created_at) ??
     new Date().toISOString()
 
-  // 9. Return ONLY the assigned voucher's credentials and safe purchase metadata
+  const firstVoucher = resolvedVouchers[0]
+
+  // 9. Return assigned voucher credential(s) and safe purchase metadata (Cache-Control: no-store)
   return jsonResponse({
-    purchaseId: String(purchaseRecord.id),
-    code,
-    password,
+    purchaseId: firstVoucher.purchaseId,
+    transactionId: resolvedTransactionId,
+    reference,
+    code: firstVoucher.code,
+    username: firstVoucher.username,
+    password: firstVoucher.password,
     packageName,
+    dataAllowanceLabel,
+    validityLabel,
+    quantity: resolvedVouchers.length,
     purchasedAt,
+    vouchers: resolvedVouchers,
   })
 })

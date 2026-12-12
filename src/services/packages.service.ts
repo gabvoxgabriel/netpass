@@ -109,4 +109,30 @@ export const packagesService = {
 
     return mapPackageRow(data as Record<string, unknown>)
   },
+
+  /**
+   * Returns only the integer count of available vouchers for an active package
+   * via the read-only `get_package_available_stock` RPC (never exposes voucher credentials).
+   * Returns `null` if the RPC is not available or the stock count cannot be determined.
+   */
+  async getAvailableStockCount(packageId: string): Promise<number | null> {
+    if (env.useMockAdapter) {
+      return mockStore.adminVouchers.filter(
+        (v) => v.packageId === packageId && v.status === 'available',
+      ).length
+    }
+
+    const supabase = getSupabaseClient()
+    if (!supabase) return null
+
+    const { data, error } = await supabase.rpc('get_package_available_stock', {
+      p_package_id: packageId,
+    })
+
+    if (error || typeof data !== 'number' || !Number.isFinite(data)) {
+      return null
+    }
+
+    return Math.max(0, Math.floor(data))
+  },
 }

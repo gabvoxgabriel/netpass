@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
@@ -7,6 +7,8 @@ import {
   Clock,
   Lock,
   Loader2,
+  Minus,
+  Plus,
   ShieldCheck,
   Wifi,
   WifiOff,
@@ -25,15 +27,21 @@ import { createIdempotencyKey } from '@/lib/utils'
 import { useOnlineStatus } from '@/pwa/usePwa'
 import { checkoutService, packagesService } from '@/services'
 
+const MIN_QUANTITY = 1
+const MAX_QUANTITY = 10
+
 export function CheckoutPage() {
   const { packageId = '' } = useParams<{ packageId: string }>()
   const navigate = useNavigate()
   const { user } = useAuth()
   const isOnline = useOnlineStatus()
+  const [quantity, setQuantity] = useState(1)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
 
-  // Stable idempotency key per checkout mount so accidental double-clicks do not create duplicate orders.
-  const idempotencyKey = useMemo(() => createIdempotencyKey('np_chk'), [packageId])
+  useEffect(() => {
+    setQuantity(1)
+    setCheckoutError(null)
+  }, [packageId])
 
   // ALWAYS re-fetch authoritative package pricing from the backend on mount; never trust client state.
   const {
@@ -51,10 +59,36 @@ export function CheckoutPage() {
     refetchOnMount: 'always',
   })
 
+  // Optional stock count lookup (returns only an integer count via RPC, never voucher codes).
+  const { data: availableStock } = useQuery({
+    queryKey: ['packages', 'stock-count', packageId],
+    queryFn: () => packagesService.getAvailableStockCount(packageId),
+    enabled: Boolean(packageId && pkg),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  })
+
+  const hasKnownStock = typeof availableStock === 'number'
+  const isOutOfStock = hasKnownStock && availableStock <= 0
+  const maxQuantity = hasKnownStock
+    ? Math.min(MAX_QUANTITY, Math.max(MIN_QUANTITY, availableStock))
+    : MAX_QUANTITY
+
+  useEffect(() => {
+    if (quantity > maxQuantity) {
+      setQuantity(maxQuantity)
+    }
+  }, [maxQuantity, quantity])
+
+  // Stable idempotency key per (packageId, quantity) so accidental double-clicks do not create
+  // duplicate orders, while changing quantity cleanly produces a fresh checkout attempt.
+  const idempotencyKey = useMemo(() => createIdempotencyKey('np_chk'), [packageId, quantity])
+
   const createCheckoutMutation = useMutation({
     mutationFn: () =>
       checkoutService.createCheckout({
         packageId,
+        quantity,
         idempotencyKey,
       }),
     onSuccess: (response) => {
@@ -75,6 +109,19 @@ export function CheckoutPage() {
     },
   })
 
+  const unitPriceKobo = pkg?.priceKobo ?? 0
+  const previewTotalKobo = unitPriceKobo * quantity
+
+  const handleDecrement = () => {
+    setCheckoutError(null)
+    setQuantity((prev) => Math.max(MIN_QUANTITY, prev - 1))
+  }
+
+  const handleIncrement = () => {
+    setCheckoutError(null)
+    setQuantity((prev) => Math.min(maxQuantity, prev + 1))
+  }
+
   return (
     <div className="container max-w-3xl space-y-6 py-8 sm:py-12">
       <div>
@@ -89,7 +136,7 @@ export function CheckoutPage() {
 
       <PageHeader
         title="Checkout"
-        description="Review your server-verified package summary before initiating payment."
+        description="Choose how many vouchers you need and review your server-verified summary before initiating payment."
       />
 
       {!isOnline && (
@@ -140,14 +187,74 @@ export function CheckoutPage() {
                   <Wifi className="h-3 w-3" />
                   {pkg.dataAllowanceLabel}
                 </Badge>
+                {hasKnownStock && (
+                  <Badge variant={isOutOfStock ? 'destructive' : 'success'}>
+                    {isOutOfStock
+                      ? 'Out of stock'
+                      : `${availableStock} voucher${availableStock === 1 ? '' : 's'} available`}
+                  </Badge>
+                )}
               </div>
               <CardTitle className="pt-2 text-xl">{pkg.name}</CardTitle>
-              <p className="text-sm text-muted-foreground">{pkg.description}</p>
+              {pkg.description && (
+                <p className="text-sm text-muted-foreground">{pkg.description}</p>
+              )}
             </CardHeader>
 
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-5">
               <Separator />
+
+              {/* Quantity Stepper */}
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface-subtle/60 p-3.5">
+                <div>
+                  <p className="text-sm font-semibold text-navy">Voucher quantity</p>
+                  <p className="text-xs text-muted-foreground">
+                    Buy 1 to {maxQuantity} vouchers in a single checkout
+                    {hasKnownStock && !isOutOfStock && availableStock < MAX_QUANTITY
+                      ? ` (capped at available stock)`
+                      : ''}
+                    .
+                  </p>
+                </div>
+                <div className="inline-flex items-center gap-1 rounded-md border border-border bg-white p-1 shadow-xs">
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8"
+                    aria-label="Decrease quantity"
+                    disabled={isOutOfStock || quantity <= MIN_QUANTITY || createCheckoutMutation.isPending}
+                    onClick={handleDecrement}
+                  >
+                    <Minus className="h-4 w-4" />
+                  </Button>
+                  <span
+                    aria-live="polite"
+                    className="min-w-[2.5rem] text-center font-mono text-base font-bold tabular-nums text-navy"
+                  >
+                    {quantity}
+                  </span>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="h-8 w-8"
+                    aria-label="Increase quantity"
+                    disabled={isOutOfStock || quantity >= maxQuantity || createCheckoutMutation.isPending}
+                    onClick={handleIncrement}
+                  >
+                    <Plus className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
               <dl className="space-y-2.5 text-sm">
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-muted-foreground">Unit Price</dt>
+                  <dd className="tabular-nums font-semibold text-navy">
+                    {formatNaira(pkg.priceKobo)}
+                  </dd>
+                </div>
                 <div className="flex items-center justify-between gap-4">
                   <dt className="text-muted-foreground">Access Type</dt>
                   <dd className="font-medium text-navy">Uninterrupted Access (No data cap)</dd>
@@ -186,17 +293,32 @@ export function CheckoutPage() {
                 <CardTitle className="text-base">Authoritative Total</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="rounded-lg bg-surface-subtle p-4">
+                <div className="space-y-2 rounded-lg bg-surface-subtle p-4">
                   <p className="text-xs font-medium text-muted-foreground">
-                    Server-verified amount
+                    Server-verified calculation
                   </p>
-                  <p className="mt-1 tabular-nums text-3xl font-bold tracking-tight text-navy">
-                    {formatNaira(pkg.priceKobo)}
+                  <p className="tabular-nums text-sm font-medium text-navy">
+                    {formatNaira(unitPriceKobo)} × {quantity} ={' '}
+                    <span className="font-bold">{formatNaira(previewTotalKobo)}</span>
                   </p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    Amount is confirmed server-side when creating your checkout session.
+                  <p className="tabular-nums text-3xl font-bold tracking-tight text-navy">
+                    {formatNaira(previewTotalKobo)}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Final total is computed server-side from authoritative package pricing when
+                    creating your checkout session.
                   </p>
                 </div>
+
+                {isOutOfStock && (
+                  <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>
+                      No vouchers are currently in stock for this package. Please check back
+                      shortly.
+                    </AlertDescription>
+                  </Alert>
+                )}
 
                 {checkoutError && (
                   <Alert variant="destructive">
@@ -212,7 +334,10 @@ export function CheckoutPage() {
                   </div>
                   <div className="flex items-start gap-2">
                     <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-navy" />
-                    <span>Protected against duplicate submissions via request idempotency.</span>
+                    <span>
+                      All {quantity} voucher{quantity > 1 ? 's are' : ' is'} atomically reserved
+                      during checkout with request idempotency.
+                    </span>
                   </div>
                 </div>
               </CardContent>
@@ -223,7 +348,7 @@ export function CheckoutPage() {
                 type="button"
                 size="lg"
                 className="w-full"
-                disabled={!isOnline || createCheckoutMutation.isPending}
+                disabled={!isOnline || isOutOfStock || createCheckoutMutation.isPending}
                 onClick={() => createCheckoutMutation.mutate()}
               >
                 {createCheckoutMutation.isPending ? (
@@ -232,7 +357,7 @@ export function CheckoutPage() {
                     Starting checkout...
                   </>
                 ) : (
-                  <>Continue to payment ({formatNaira(pkg.priceKobo)})</>
+                  <>Continue to payment ({formatNaira(previewTotalKobo)})</>
                 )}
               </Button>
             </CardFooter>

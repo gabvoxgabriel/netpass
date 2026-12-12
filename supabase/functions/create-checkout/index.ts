@@ -10,10 +10,13 @@ const CORS_HEADERS: Record<string, string> = {
 
 const NOVAC_INITIATE_URL = 'https://api.novacpayment.com/api/v1/initiate'
 const HOLD_MINUTES = 15
+const MIN_QUANTITY = 1
+const MAX_QUANTITY = 10
 
 interface CreateCheckoutBody {
   packageId?: unknown
   package_id?: unknown
+  quantity?: unknown
   idempotencyKey?: unknown
   idempotency_key?: unknown
 }
@@ -98,37 +101,50 @@ function sanitizeGatewayMessage(raw: unknown): string | null {
   return redacted.slice(0, 200)
 }
 
-function extractReservedVoucherId(rpcData: unknown): string | null {
+function parseQuantity(raw: unknown): number | null {
+  if (raw === undefined || raw === null || raw === '') {
+    return 1
+  }
+  const numeric = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw.trim()) : NaN
+  if (!Number.isInteger(numeric) || numeric < MIN_QUANTITY || numeric > MAX_QUANTITY) {
+    return null
+  }
+  return numeric
+}
+
+function extractReservedVoucherIds(rpcData: unknown): string[] {
   if (typeof rpcData === 'string' && rpcData.trim()) {
-    return rpcData.trim()
+    return [rpcData.trim()]
   }
 
   if (typeof rpcData === 'number' && Number.isFinite(rpcData)) {
-    return String(rpcData)
+    return [String(rpcData)]
   }
 
   if (Array.isArray(rpcData)) {
-    if (rpcData.length === 0) return null
-    return extractReservedVoucherId(rpcData[0])
+    const ids: string[] = []
+    for (const item of rpcData) {
+      ids.push(...extractReservedVoucherIds(item))
+    }
+    return Array.from(new Set(ids))
   }
 
   if (rpcData && typeof rpcData === 'object') {
     const record = rpcData as Record<string, unknown>
     const candidate =
+      record.voucher_ids ??
+      record.voucherIds ??
       record.voucher_id ??
       record.id ??
       record.reserved_voucher_id ??
       record.voucherId ??
       record.reserve_voucher_for_order
-    if (typeof candidate === 'string' && candidate.trim()) {
-      return candidate.trim()
-    }
-    if (typeof candidate === 'number' && Number.isFinite(candidate)) {
-      return String(candidate)
+    if (candidate !== undefined && candidate !== null) {
+      return extractReservedVoucherIds(candidate)
     }
   }
 
-  return null
+  return []
 }
 
 function extractNovacCheckoutUrl(novacJson: unknown): string | null {
@@ -232,33 +248,41 @@ async function invokeReserveVoucherForOrder(
   transactionId: string,
   packageId: string,
   holdMinutes: number,
+  quantity: number,
 ): Promise<{
   data: unknown
   error: { code?: string; message?: string; details?: string; hint?: string } | null
 }> {
-  // Primary signature matches the SQL migration:
-  // reserve_voucher_for_order(p_transaction_id, p_package_id, p_hold_minutes).
-  // Only fall back if PostgREST reports PGRST202 (function signature mismatch in schema cache).
+  // Primary signature matches the multi-quantity SQL migration:
+  // reserve_voucher_for_order(p_transaction_id, p_package_id, p_hold_minutes, p_quantity).
   const signatureAttempts: Array<Record<string, unknown>> = [
     {
       p_transaction_id: transactionId,
       p_package_id: packageId,
       p_hold_minutes: holdMinutes,
+      p_quantity: quantity,
     },
     {
       p_transaction_id: transactionId,
       p_package_id: packageId,
-    },
-    {
-      transaction_id: transactionId,
-      package_id: packageId,
-      hold_minutes: holdMinutes,
-    },
-    {
-      transaction_id: transactionId,
-      package_id: packageId,
+      p_quantity: quantity,
     },
   ]
+
+  // Only allow legacy 2/3-arg fallback when quantity === 1.
+  if (quantity === 1) {
+    signatureAttempts.push(
+      {
+        p_transaction_id: transactionId,
+        p_package_id: packageId,
+        p_hold_minutes: holdMinutes,
+      },
+      {
+        p_transaction_id: transactionId,
+        p_package_id: packageId,
+      },
+    )
+  }
 
   let lastResult: {
     data: unknown
@@ -279,10 +303,10 @@ async function invokeReserveVoucherForOrder(
   return lastResult
 }
 
-async function hasAvailableVoucherStock(
+async function getAvailableVoucherStockCount(
   supabaseAdmin: SupabaseClient,
   packageId: string,
-): Promise<boolean | null> {
+): Promise<number | null> {
   const { count, error } = await supabaseAdmin
     .from('vouchers')
     .select('id', { count: 'exact', head: true })
@@ -292,39 +316,41 @@ async function hasAvailableVoucherStock(
   if (error || typeof count !== 'number') {
     return null
   }
-  return count > 0
+  return count
 }
 
-async function releaseVoucherReservation(
+async function releaseVoucherReservations(
   supabaseAdmin: SupabaseClient,
-  voucherId: string,
+  transactionId: string,
+  voucherIds: string[],
 ): Promise<void> {
-  // Attempt to clear reservation fields cleanly; fall back to status-only reset if columns differ.
-  const fullReset = await supabaseAdmin
+  // Release every voucher reserved for this transaction so stock is never leaked.
+  const byTxReset = await supabaseAdmin
     .from('vouchers')
     .update({
       status: 'available',
       reserved_until: null,
       reserved_for_transaction_id: null,
     })
-    .eq('id', voucherId)
+    .eq('reserved_for_transaction_id', transactionId)
     .eq('status', 'reserved')
 
-  if (fullReset.error && fullReset.error.code === '42703') {
-    const midReset = await supabaseAdmin
+  if (byTxReset.error && voucherIds.length > 0) {
+    const byIdReset = await supabaseAdmin
       .from('vouchers')
       .update({
         status: 'available',
         reserved_until: null,
+        reserved_for_transaction_id: null,
       })
-      .eq('id', voucherId)
+      .in('id', voucherIds)
       .eq('status', 'reserved')
 
-    if (midReset.error && midReset.error.code === '42703') {
+    if (byIdReset.error && byIdReset.error.code === '42703') {
       await supabaseAdmin
         .from('vouchers')
         .update({ status: 'available' })
-        .eq('id', voucherId)
+        .in('id', voucherIds)
         .eq('status', 'reserved')
     }
   }
@@ -391,7 +417,7 @@ Deno.serve(async (req: Request) => {
     )
   }
 
-  // 3. Parse { packageId, idempotencyKey } — NEVER trust any client-supplied price or amount
+  // 3. Parse { packageId, quantity, idempotencyKey } — NEVER trust any client-supplied price or amount
   let body: CreateCheckoutBody
   try {
     body = (await req.json()) as CreateCheckoutBody
@@ -403,9 +429,17 @@ Deno.serve(async (req: Request) => {
   const rawIdempotencyKey = body?.idempotencyKey ?? body?.idempotency_key
   const packageId = typeof rawPackageId === 'string' ? rawPackageId.trim() : ''
   const idempotencyKey = typeof rawIdempotencyKey === 'string' ? rawIdempotencyKey.trim() : ''
+  const quantity = parseQuantity(body?.quantity)
 
   if (!packageId) {
     return jsonResponse({ error: 'Missing required field: packageId.' }, 400)
+  }
+
+  if (quantity === null) {
+    return jsonResponse(
+      { error: `Invalid quantity. Choose a whole number between ${MIN_QUANTITY} and ${MAX_QUANTITY}.` },
+      400,
+    )
   }
 
   if (!idempotencyKey || idempotencyKey.length > 128) {
@@ -415,7 +449,7 @@ Deno.serve(async (req: Request) => {
   // 4. Enforce idempotency on (user_id, idempotency_key)
   const { data: existingTx, error: existingTxError } = await supabaseAdmin
     .from('transactions')
-    .select('id, package_id, status, provider_reference, created_at')
+    .select('id, package_id, quantity, amount_kobo, status, provider_reference, created_at')
     .eq('user_id', user.id)
     .eq('idempotency_key', idempotencyKey)
     .maybeSingle()
@@ -430,9 +464,10 @@ Deno.serve(async (req: Request) => {
 
   if (existingTx) {
     if (existingTx.status === 'pending') {
-      if (String(existingTx.package_id) !== packageId) {
+      const existingQty = Number(existingTx.quantity ?? 1)
+      if (String(existingTx.package_id) !== packageId || existingQty !== quantity) {
         return jsonResponse(
-          { error: 'Idempotency key was already used for a different package.' },
+          { error: 'Idempotency key was already used for a different package or quantity.' },
           409,
         )
       }
@@ -441,6 +476,8 @@ Deno.serve(async (req: Request) => {
         transactionId: String(existingTx.id),
         reference: String(existingTx.provider_reference ?? ''),
         status: 'pending',
+        quantity: existingQty,
+        authoritativeAmountKobo: Number(existingTx.amount_kobo ?? 0),
         checkoutUrl: null,
         expiresAt: computeExpiresAt(String(existingTx.created_at)),
       })
@@ -475,9 +512,17 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: 'This voucher package is unavailable or no longer active.' }, 404)
   }
 
-  const amountKobo = Number(pkg.price_kobo)
+  const unitPriceKobo = Number(pkg.price_kobo)
+  const amountKobo = unitPriceKobo * quantity
   const amountNaira = Math.round(amountKobo / 100)
-  if (!Number.isInteger(amountKobo) || amountKobo <= 0 || !Number.isInteger(amountNaira) || amountNaira <= 0) {
+  if (
+    !Number.isInteger(unitPriceKobo) ||
+    unitPriceKobo <= 0 ||
+    !Number.isInteger(amountKobo) ||
+    amountKobo <= 0 ||
+    !Number.isInteger(amountNaira) ||
+    amountNaira <= 0
+  ) {
     return jsonResponse({ error: 'Invalid server package price configuration.' }, 500)
   }
 
@@ -488,6 +533,7 @@ Deno.serve(async (req: Request) => {
     .insert({
       user_id: user.id,
       package_id: pkg.id,
+      quantity,
       amount_kobo: amountKobo,
       currency: 'NGN',
       status: 'pending',
@@ -503,7 +549,7 @@ Deno.serve(async (req: Request) => {
     if (insertTxError.code === '23505') {
       const { data: racedTx } = await supabaseAdmin
         .from('transactions')
-        .select('id, status, provider_reference, created_at')
+        .select('id, quantity, amount_kobo, status, provider_reference, created_at')
         .eq('user_id', user.id)
         .eq('idempotency_key', idempotencyKey)
         .maybeSingle()
@@ -513,6 +559,8 @@ Deno.serve(async (req: Request) => {
           transactionId: String(racedTx.id),
           reference: String(racedTx.provider_reference ?? ''),
           status: 'pending',
+          quantity: Number(racedTx.quantity ?? quantity),
+          authoritativeAmountKobo: Number(racedTx.amount_kobo ?? amountKobo),
           checkoutUrl: null,
           expiresAt: computeExpiresAt(String(racedTx.created_at)),
         })
@@ -521,6 +569,7 @@ Deno.serve(async (req: Request) => {
 
     console.error('[create-checkout] Transaction insert failed:', {
       packageId: pkg.id,
+      quantity,
       code: insertTxError.code,
       message: insertTxError.message,
       details: insertTxError.details,
@@ -538,28 +587,33 @@ Deno.serve(async (req: Request) => {
     // Non-fatal safeguard
   }
 
-  // 7. Atomically reserve an available voucher for this order
+  // 7. Atomically reserve `quantity` available vouchers for this order
   const { data: reserveData, error: reserveError } = await invokeReserveVoucherForOrder(
     supabaseAdmin,
     transactionId,
     String(pkg.id),
     HOLD_MINUTES,
+    quantity,
   )
 
-  const reservedVoucherId = extractReservedVoucherId(reserveData)
+  const reservedVoucherIds = extractReservedVoucherIds(reserveData)
 
-  if (reserveError || !reservedVoucherId) {
+  if (reserveError || reservedVoucherIds.length < quantity) {
+    if (reservedVoucherIds.length > 0) {
+      await releaseVoucherReservations(supabaseAdmin, transactionId, reservedVoucherIds)
+    }
+
     await supabaseAdmin
       .from('transactions')
       .update({ status: 'failed' })
       .eq('id', transactionId)
 
     const errorMessage = reserveError?.message || ''
-    const hasStock = reserveError ? await hasAvailableVoucherStock(supabaseAdmin, String(pkg.id)) : false
+    const availableCount = await getAvailableVoucherStockCount(supabaseAdmin, String(pkg.id))
     const isOutOfStock =
       !reserveError ||
-      hasStock === false ||
-      /out of stock|no available voucher|no voucher|insufficient stock|not enough stock|no_stock/i.test(
+      (availableCount !== null && availableCount < quantity) ||
+      /out of stock|no available voucher|no voucher|insufficient.*stock|not enough stock|no_stock/i.test(
         errorMessage,
       )
 
@@ -567,22 +621,34 @@ Deno.serve(async (req: Request) => {
       console.error('[create-checkout] reserve_voucher_for_order failed:', {
         transactionId,
         packageId: pkg.id,
+        quantity,
         code: reserveError.code ?? null,
         message: reserveError.message ?? null,
         details: reserveError.details ?? null,
         hint: reserveError.hint ?? null,
-        hasStock,
+        availableCount,
       })
     }
 
     if (isOutOfStock) {
-      return jsonResponse({ error: 'No vouchers currently in stock for this package.' }, 409)
+      if (availableCount === 0) {
+        return jsonResponse({ error: 'No vouchers currently in stock for this package.' }, 409)
+      }
+      if (availableCount !== null && availableCount < quantity) {
+        return jsonResponse(
+          {
+            error: `Only ${availableCount} voucher${availableCount === 1 ? '' : 's'} currently in stock for this package. Reduce your quantity and try again.`,
+          },
+          409,
+        )
+      }
+      return jsonResponse({ error: 'Insufficient voucher stock for requested quantity.' }, 409)
     }
 
     return jsonResponse(
       {
         error:
-          'Unable to reserve a voucher for your order right now. Please try again shortly.',
+          'Unable to reserve vouchers for your order right now. Please try again shortly.',
       },
       500,
     )
@@ -622,6 +688,7 @@ Deno.serve(async (req: Request) => {
     ) ?? '08000000000'
 
   const packageName = pickNonEmptyString(pkg.name) ?? 'INTECU Internet Voucher'
+  const paymentDescription = quantity > 1 ? `${packageName} (x${quantity})` : packageName
 
   // 9. Initialize Novac hosted checkout session (integer Naira = amount_kobo / 100)
   const redirectUrl = resolveRedirectUrl(req, transactionId)
@@ -651,7 +718,7 @@ Deno.serve(async (req: Request) => {
         },
         checkoutCustomizationData: {
           logoUrl: '',
-          paymentDescription: packageName,
+          paymentDescription,
           checkoutModalTitle: 'NETPASS Voucher Checkout',
         },
       }),
@@ -705,8 +772,8 @@ Deno.serve(async (req: Request) => {
   }
 
   if (!checkoutUrl) {
-    // Roll back voucher reservation and mark transaction failed so stock is never leaked
-    await releaseVoucherReservation(supabaseAdmin, reservedVoucherId)
+    // Roll back all voucher reservations and mark transaction failed so stock is never leaked
+    await releaseVoucherReservations(supabaseAdmin, transactionId, reservedVoucherIds)
     await supabaseAdmin
       .from('transactions')
       .update({ status: 'failed' })
@@ -724,6 +791,8 @@ Deno.serve(async (req: Request) => {
     transactionId,
     reference,
     status: 'pending',
+    quantity,
+    unitPriceKobo,
     authoritativeAmountKobo: amountKobo,
     packageId: String(pkg.id),
     packageName: String(pkg.name),

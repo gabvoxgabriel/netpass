@@ -3,11 +3,14 @@ import { getSupabaseClient } from '@/lib/supabase'
 import { mockStore } from '@/mocks/store'
 import type { CreateCheckoutRequest, CreateCheckoutResponse, PurchaseRecord } from '@/types'
 import {
-  mapPurchaseRow,
+  aggregatePurchaseRows,
+  isMissingQuantityColumnError,
   mapTransactionFallbackRow,
   PURCHASE_SELECT_BY_TRANSACTION,
+  PURCHASE_SELECT_BY_TRANSACTION_LEGACY,
   purchasesService,
   TRANSACTION_SELECT,
+  TRANSACTION_SELECT_LEGACY,
 } from './purchases.service'
 
 function assertOnlineForPayment(): void {
@@ -78,6 +81,11 @@ export const checkoutService = {
   async createCheckout(request: CreateCheckoutRequest): Promise<CreateCheckoutResponse> {
     assertOnlineForPayment()
 
+    const quantity = request.quantity ?? 1
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+      throw new Error('Quantity must be a whole number between 1 and 10.')
+    }
+
     if (env.useMockAdapter) {
       const session = mockStore.session
       if (!session) {
@@ -89,6 +97,7 @@ export const checkoutService = {
         throw new Error('The selected package is no longer available.')
       }
 
+      const totalAmountKobo = pkg.priceKobo * quantity
       const now = new Date()
       const expiresAt = new Date(now.getTime() + 15 * 60_000).toISOString()
       const suffix = Math.floor(1000 + Math.random() * 9000)
@@ -98,13 +107,17 @@ export const checkoutService = {
       // Strictly create a `pending` order. NEVER fake `paid` or assign a voucher client-side.
       const pendingPurchase: PurchaseRecord = {
         id: purchaseId,
+        transactionId: purchaseId,
+        purchaseIds: [purchaseId],
+        quantity,
+        unitPriceKobo: pkg.priceKobo,
         reference,
         userId: session.user.id,
         packageId: pkg.id,
         packageName: pkg.name,
         dataAllowanceLabel: pkg.dataAllowanceLabel,
         validityLabel: pkg.validityLabel,
-        amountKobo: pkg.priceKobo,
+        amountKobo: totalAmountKobo,
         status: 'pending',
         voucherAssigned: false,
         createdAt: now.toISOString(),
@@ -122,7 +135,7 @@ export const checkoutService = {
         studentEmail: session.user.email,
         packageId: pkg.id,
         packageName: pkg.name,
-        amountKobo: pkg.priceKobo,
+        amountKobo: totalAmountKobo,
         status: 'pending',
         voucherAssigned: false,
         gatewayProvider: 'Awaiting live gateway connection',
@@ -134,7 +147,9 @@ export const checkoutService = {
         purchaseId,
         reference,
         status: 'pending',
-        authoritativeAmountKobo: pkg.priceKobo,
+        quantity,
+        unitPriceKobo: pkg.priceKobo,
+        authoritativeAmountKobo: totalAmountKobo,
         packageId: pkg.id,
         packageName: pkg.name,
         authorizationUrl: null,
@@ -161,14 +176,15 @@ export const checkoutService = {
     // Invoke Supabase Edge Function `create-checkout`.
     // Server responsibilities:
     // 1. Authenticate user from JWT.
-    // 2. Look up authoritative active `package.price_kobo` on the server.
+    // 2. Validate quantity (1..10) and compute authoritative total: `package.price_kobo * quantity`.
     // 3. Enforce idempotency using `request.idempotencyKey`.
-    // 4. Reserve voucher atomically and initialize Novac checkout session (`checkoutUrl`).
+    // 4. Reserve `quantity` vouchers atomically and initialize Novac checkout session (`checkoutUrl`).
     const { data, error } = await supabase.functions.invoke<Record<string, unknown>>(
       'create-checkout',
       {
         body: {
           packageId: request.packageId,
+          quantity,
           idempotencyKey: request.idempotencyKey,
         },
         headers: {
@@ -193,11 +209,18 @@ export const checkoutService = {
           ? data.authorizationUrl
           : null
 
+    const resolvedQuantity =
+      typeof data.quantity === 'number' && Number.isInteger(data.quantity) && data.quantity > 0
+        ? data.quantity
+        : quantity
+
     return {
       purchaseId: String(data.purchaseId ?? transactionId),
       transactionId,
       reference: String(data.reference ?? ''),
       status: (typeof data.status === 'string' ? data.status : 'pending') as CreateCheckoutResponse['status'],
+      quantity: resolvedQuantity,
+      unitPriceKobo: typeof data.unitPriceKobo === 'number' ? data.unitPriceKobo : undefined,
       authoritativeAmountKobo: Number(data.authoritativeAmountKobo ?? 0),
       packageId: String(data.packageId ?? request.packageId),
       packageName: String(data.packageName ?? ''),
@@ -263,32 +286,66 @@ export const checkoutService = {
 
     // Query authoritative payment status by `transactions.provider_reference` joined with `packages`.
     // NEVER trust URL query parameters as proof of payment.
-    const { data, error } = await supabase
+    const primaryPurchaseQuery = await supabase
       .from('purchases')
       .select(PURCHASE_SELECT_BY_TRANSACTION)
       .eq('transactions.provider_reference', cleanRef)
       .eq('user_id', session.user.id)
-      .maybeSingle()
+      .order('created_at', { ascending: true })
 
-    if (error) {
+    let purchaseRows: Array<Record<string, unknown>> = (primaryPurchaseQuery.data ??
+      []) as unknown as Array<Record<string, unknown>>
+    let purchaseError = primaryPurchaseQuery.error
+
+    if (purchaseError && isMissingQuantityColumnError(purchaseError)) {
+      const legacyPurchaseQuery = await supabase
+        .from('purchases')
+        .select(PURCHASE_SELECT_BY_TRANSACTION_LEGACY)
+        .eq('transactions.provider_reference', cleanRef)
+        .eq('user_id', session.user.id)
+        .order('created_at', { ascending: true })
+      purchaseRows = (legacyPurchaseQuery.data ?? []) as unknown as Array<Record<string, unknown>>
+      purchaseError = legacyPurchaseQuery.error
+    }
+
+    if (purchaseError) {
       throw new Error('Could not verify this payment reference with the server.')
     }
 
-    if (data) {
-      return mapPurchaseRow(data as unknown as Record<string, unknown>)
+    if (purchaseRows.length > 0) {
+      const grouped = aggregatePurchaseRows(purchaseRows)
+      if (grouped[0]) {
+        return grouped[0]
+      }
     }
 
-    const { data: txRow, error: txError } = await supabase
+    const primaryTxQuery = await supabase
       .from('transactions')
       .select(TRANSACTION_SELECT)
       .eq('provider_reference', cleanRef)
       .eq('user_id', session.user.id)
       .maybeSingle()
 
+    let txRow: Record<string, unknown> | null = primaryTxQuery.data
+      ? (primaryTxQuery.data as unknown as Record<string, unknown>)
+      : null
+    let txError = primaryTxQuery.error
+
+    if (txError && isMissingQuantityColumnError(txError)) {
+      const legacyTxQuery = await supabase
+        .from('transactions')
+        .select(TRANSACTION_SELECT_LEGACY)
+        .eq('provider_reference', cleanRef)
+        .eq('user_id', session.user.id)
+        .maybeSingle()
+      txRow = legacyTxQuery.data ? (legacyTxQuery.data as unknown as Record<string, unknown>) : null
+      txError = legacyTxQuery.error
+    }
+
     if (txError || !txRow) {
       throw new Error('Could not verify this payment reference with the server.')
     }
 
-    return mapTransactionFallbackRow(txRow as unknown as Record<string, unknown>)
+    return mapTransactionFallbackRow(txRow)
   },
 }
