@@ -87,6 +87,46 @@
   -webkit-perspective: 1200px;
 }
 
+.auth-flip-stage {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.auth-flip-stage.is-lifting-a {
+  animation: auth-flip-lift-a 0.7s cubic-bezier(0.4, 0.2, 0.2, 1);
+}
+
+.auth-flip-stage.is-lifting-b {
+  animation: auth-flip-lift-b 0.7s cubic-bezier(0.4, 0.2, 0.2, 1);
+}
+
+@keyframes auth-flip-lift-a {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  45% {
+    transform: translate3d(0, -6px, 24px) scale(0.978);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes auth-flip-lift-b {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  45% {
+    transform: translate3d(0, -6px, 24px) scale(0.978);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .auth-flip-inner {
   position: relative;
   width: 100%;

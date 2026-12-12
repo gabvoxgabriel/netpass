@@ -8,7 +8,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  GraduationCap,
+  IdCard,
   Loader2,
   Lock,
   Mail,
@@ -22,6 +22,16 @@ import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { isAdminRole } from '@/types'
 import { useAuth } from './AuthContext'
+import {
+  AUTH_CARD_SURFACE_CLASS,
+  AUTH_INPUT_CLASS,
+  AUTH_PRIMARY_BUTTON_CLASS,
+  AuthAmbientBackdrop,
+  AuthBrandHeader,
+  AuthCardAccentBar,
+  AuthTrustFooter,
+  PasswordStrengthIndicator,
+} from './AuthUiParts'
 import {
   loginSchema,
   registerSchema,
@@ -62,6 +72,17 @@ export function AuthFlipCardPage() {
   const locationState = location.state as AuthLocationState | null
   const returnPath = getSafeReturnPath(locationState)
   const isFlipped = location.pathname === '/register'
+
+  // Trigger subtle physical scale-and-lift micro-motion only when flipping after initial mount
+  const prevFlippedRef = useRef(isFlipped)
+  const [flipPulse, setFlipPulse] = useState(0)
+
+  useEffect(() => {
+    if (prevFlippedRef.current !== isFlipped) {
+      prevFlippedRef.current = isFlipped
+      setFlipPulse((count) => count + 1)
+    }
+  }, [isFlipped])
 
   // Password-updated toast/banner message passed from /reset-password
   const [toastMessage, setToastMessage] = useState<string | null>(() => {
@@ -172,6 +193,8 @@ export function AuthFlipCardPage() {
     },
   })
 
+  const registerPasswordValue = registerForm.watch('password')
+
   const switchMode = useCallback(
     (target: 'login' | 'register') => {
       const targetPath = target === 'register' ? '/register' : '/login'
@@ -236,23 +259,21 @@ export function AuthFlipCardPage() {
     }
   }
 
+  const liftClass =
+    flipPulse === 0 ? '' : flipPulse % 2 === 1 ? 'is-lifting-a' : 'is-lifting-b'
+
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center px-4 py-8 sm:py-12">
-      {/* Subtle branded ambient glow layer (clipped independently so 3D perspective isn't flattened) */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -left-24 top-10 h-80 w-80 rounded-full bg-[#2563eb]/10 blur-3xl" />
-        <div className="absolute -right-24 bottom-10 h-80 w-80 rounded-full bg-[#0f172a]/10 blur-3xl" />
-        <div className="absolute left-1/2 top-1/3 h-64 w-64 -translate-x-1/2 rounded-full bg-sky-400/10 blur-3xl" />
-      </div>
+    <div className="relative flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center px-3.5 py-8 sm:px-4 sm:py-12">
+      <AuthAmbientBackdrop />
 
       {/* Floating Success Toast (e.g. after password reset) */}
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-4 top-20 z-50 w-[calc(100vw-2rem)] max-w-sm animate-in fade-in slide-in-from-top-2 duration-300 sm:right-6"
+          className="fixed right-3.5 top-16 z-50 w-[calc(100vw-1.75rem)] max-w-sm animate-in fade-in slide-in-from-top-2 duration-300 sm:right-6 sm:top-20"
         >
-          <div className="flex items-start gap-3 rounded-xl border border-emerald-200/90 bg-white/95 p-4 shadow-lg shadow-emerald-950/5 ring-1 ring-emerald-100 backdrop-blur-md">
+          <div className="flex items-start gap-3 rounded-xl border border-emerald-200/90 bg-white/95 p-4 shadow-[0_14px_30px_-8px_rgba(15,23,42,0.14)] ring-1 ring-emerald-100 backdrop-blur-md">
             <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
               <CheckCircle2 className="h-4 w-4" />
             </div>
@@ -272,47 +293,28 @@ export function AuthFlipCardPage() {
         </div>
       )}
 
-      <div className="w-full max-w-[460px] space-y-5">
-        {/* NETPASS Brand Header */}
-        <div className="text-center">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2.5 rounded-2xl border border-white/80 bg-white/80 px-3.5 py-2 shadow-sm ring-1 ring-slate-200/70 backdrop-blur-md transition-transform hover:scale-[1.01]"
-          >
-            <img
-              src="/brand/netpass-n.png"
-              alt="NETPASS"
-              className="h-8 w-8 shrink-0 object-contain"
-            />
-            <span className="flex flex-col text-left leading-none">
-              <span className="text-base font-bold tracking-tight text-[#0f172a]">NETPASS</span>
-              <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#2563eb]">
-                INTECU Voucher Portal
-              </span>
-            </span>
-          </Link>
+      <div className="w-full max-w-[448px] space-y-5">
+        {/* Brand Header */}
+        <AuthBrandHeader
+          title={isFlipped ? 'Create your student account' : 'Sign in to NETPASS'}
+          subtitle={
+            isFlipped
+              ? 'Save and retrieve your INTECU vouchers securely anytime.'
+              : 'Access your purchased INTECU vouchers or continue to checkout.'
+          }
+        />
 
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-[#0f172a] sm:text-[26px]">
-            {isFlipped ? 'Create your NETPASS account' : 'Welcome back to NETPASS'}
-          </h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            {isFlipped
-              ? 'Store and retrieve your OAU INTECU internet vouchers securely anytime.'
-              : 'Sign in to access your purchased INTECU vouchers or continue to checkout.'}
-          </p>
-        </div>
-
-        {/* Sleek Top Pill Toggle Tabs ("Sign In" | "Sign Up") */}
-        <div className="mx-auto w-full max-w-[300px]">
+        {/* Sleek Segmented Control with Animated Sliding White Pill */}
+        <div className="mx-auto w-full max-w-[320px]">
           <div
             role="tablist"
             aria-label="Authentication mode"
-            className="relative grid grid-cols-2 rounded-full border border-slate-200/90 bg-white/85 p-1 shadow-sm backdrop-blur-md"
+            className="relative grid grid-cols-2 rounded-xl border border-slate-200/90 bg-slate-100/90 p-1 shadow-[inset_0_1px_2px_rgba(15,23,42,0.06)]"
           >
             <span
               aria-hidden="true"
               className={cn(
-                'pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[#2563eb] shadow-md shadow-blue-600/25 transition-transform duration-500 ease-out',
+                'pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-white shadow-sm ring-1 ring-slate-200/70 transition-transform duration-300 ease-out',
                 isFlipped ? 'translate-x-full' : 'translate-x-0',
               )}
             />
@@ -322,8 +324,10 @@ export function AuthFlipCardPage() {
               aria-selected={!isFlipped}
               onClick={() => switchMode('login')}
               className={cn(
-                'relative z-10 rounded-full py-2 text-sm font-semibold transition-colors duration-300',
-                !isFlipped ? 'text-white' : 'text-slate-600 hover:text-[#0f172a]',
+                'relative z-10 rounded-lg py-2 text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40',
+                !isFlipped
+                  ? 'font-semibold text-[#0f172a]'
+                  : 'font-medium text-slate-500 hover:text-slate-800',
               )}
             >
               Sign In
@@ -334,8 +338,10 @@ export function AuthFlipCardPage() {
               aria-selected={isFlipped}
               onClick={() => switchMode('register')}
               className={cn(
-                'relative z-10 rounded-full py-2 text-sm font-semibold transition-colors duration-300',
-                isFlipped ? 'text-white' : 'text-slate-600 hover:text-[#0f172a]',
+                'relative z-10 rounded-lg py-2 text-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40',
+                isFlipped
+                  ? 'font-semibold text-[#0f172a]'
+                  : 'font-medium text-slate-500 hover:text-slate-800',
               )}
             >
               Sign Up
@@ -343,405 +349,429 @@ export function AuthFlipCardPage() {
           </div>
         </div>
 
-        {/* 3D Flip-Card Scene (perspective: 1200px) */}
+        {/* 3D Flip-Card Scene (perspective: 1200px + subtle lift micro-motion) */}
         <div className="auth-flip-scene w-full">
-          <div
-            className={cn('auth-flip-inner', isFlipped && 'is-flipped')}
-            style={activeHeight ? { height: `${activeHeight}px` } : { minHeight: '450px' }}
-          >
-            {/* ==================== FRONT FACE: SIGN IN ==================== */}
+          <div className={cn('auth-flip-stage', liftClass)}>
             <div
-              ref={frontFaceRef}
-              aria-hidden={isFlipped}
-              className={cn(
-                'auth-flip-face auth-flip-face-front',
-                isFlipped ? 'pointer-events-none' : 'pointer-events-auto',
-              )}
+              className={cn('auth-flip-inner', isFlipped && 'is-flipped')}
+              style={activeHeight ? { height: `${activeHeight}px` } : { minHeight: '450px' }}
             >
-              <div className="overflow-hidden rounded-2xl border border-white/80 bg-white/90 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.16),0_4px_20px_-4px_rgba(37,99,235,0.10)] ring-1 ring-slate-200/80 backdrop-blur-xl">
-                <div className="h-1 w-full bg-gradient-to-r from-[#0f172a] via-[#2563eb] to-blue-400" />
+              {/* ==================== FRONT FACE: SIGN IN ==================== */}
+              <div
+                ref={frontFaceRef}
+                aria-hidden={isFlipped}
+                className={cn(
+                  'auth-flip-face auth-flip-face-front',
+                  isFlipped ? 'pointer-events-none' : 'pointer-events-auto',
+                )}
+              >
+                <div className={AUTH_CARD_SURFACE_CLASS}>
+                  <AuthCardAccentBar />
 
-                <div className="p-6 sm:p-7">
-                  <div className="mb-5">
-                    <h2 className="text-lg font-bold tracking-tight text-[#0f172a]">Sign In</h2>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Enter the email and password for your NETPASS account.
-                    </p>
-                  </div>
+                  <div className="p-5 sm:p-7">
+                    <div className="mb-5">
+                      <h2 className="text-base font-semibold tracking-tight text-[#0f172a]">
+                        Welcome back
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Enter your email and password to continue.
+                      </p>
+                    </div>
 
-                  {toastMessage && (
-                    <Alert variant="success" className="mb-4">
-                      <CheckCircle2 className="h-4 w-4" />
-                      <AlertDescription>{toastMessage}</AlertDescription>
-                    </Alert>
-                  )}
-
-                  <form
-                    onSubmit={loginForm.handleSubmit(onLoginSubmit)}
-                    className="space-y-4"
-                    noValidate
-                  >
-                    {loginServerError && (
-                      <Alert variant="destructive">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertDescription>{loginServerError}</AlertDescription>
+                    {toastMessage && (
+                      <Alert variant="success" className="mb-4 rounded-xl">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <AlertDescription>{toastMessage}</AlertDescription>
                       </Alert>
                     )}
 
-                    <div className="space-y-1.5">
-                      <Label htmlFor="login-email" className="text-[#0f172a]">
-                        Email address
-                      </Label>
-                      <div className="relative">
-                        <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                        <Input
-                          id="login-email"
-                          type="email"
-                          autoComplete="email"
-                          placeholder="name@student.oauife.edu.ng"
-                          aria-invalid={Boolean(loginForm.formState.errors.email)}
-                          className="bg-white/90 pl-9"
-                          {...loginForm.register('email')}
-                        />
-                      </div>
-                      {loginForm.formState.errors.email && (
-                        <p className="text-xs font-medium text-destructive">
-                          {loginForm.formState.errors.email.message}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="login-password" className="text-[#0f172a]">
-                        Password
-                      </Label>
-                      <div className="relative">
-                        <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                        <Input
-                          id="login-password"
-                          type={showLoginPassword ? 'text' : 'password'}
-                          autoComplete="current-password"
-                          placeholder="Enter your password"
-                          aria-invalid={Boolean(loginForm.formState.errors.password)}
-                          className="bg-white/90 pl-9 pr-10"
-                          {...loginForm.register('password')}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowLoginPassword((prev) => !prev)}
-                          aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
-                          className="absolute right-2.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                        >
-                          {showLoginPassword ? (
-                            <EyeOff className="h-4 w-4" />
-                          ) : (
-                            <Eye className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
-                      {loginForm.formState.errors.password && (
-                        <p className="text-xs font-medium text-destructive">
-                          {loginForm.formState.errors.password.message}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Remember me + Forgot password row */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                      <label
-                        htmlFor="login-remember-me"
-                        className="inline-flex cursor-pointer select-none items-center gap-2 text-xs font-medium text-slate-600 hover:text-[#0f172a]"
-                      >
-                        <input
-                          id="login-remember-me"
-                          type="checkbox"
-                          checked={rememberMe}
-                          onChange={(e) => setRememberMe(e.target.checked)}
-                          className="h-4 w-4 rounded border-slate-300 text-[#2563eb] accent-[#2563eb] focus:ring-2 focus:ring-[#2563eb]/30"
-                        />
-                        Remember me
-                      </label>
-
-                      <Link
-                        to="/forgot-password"
-                        className="text-xs font-semibold text-[#2563eb] transition-colors hover:text-[#1d4ed8] hover:underline"
-                      >
-                        Forgot password?
-                      </Link>
-                    </div>
-
-                    <Button
-                      type="submit"
-                      className="w-full bg-[#2563eb] text-white shadow-md shadow-blue-600/20 hover:bg-[#1d4ed8]"
-                      disabled={loginForm.formState.isSubmitting}
-                    >
-                      {loginForm.formState.isSubmitting ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Signing in...
-                        </>
-                      ) : (
-                        <>
-                          Sign In
-                          <ArrowRight className="h-4 w-4" />
-                        </>
-                      )}
-                    </Button>
-                  </form>
-
-                  <div className="mt-6 border-t border-slate-100 pt-4 text-center">
-                    <p className="text-sm text-muted-foreground">
-                      Don&apos;t have an account?{' '}
-                      <button
-                        type="button"
-                        onClick={() => switchMode('register')}
-                        className="font-semibold text-[#2563eb] transition-colors hover:text-[#1d4ed8] hover:underline"
-                      >
-                        Sign Up
-                      </button>
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* ==================== BACK FACE: SIGN UP ==================== */}
-            <div
-              ref={backFaceRef}
-              aria-hidden={!isFlipped}
-              className={cn(
-                'auth-flip-face auth-flip-face-back',
-                isFlipped ? 'pointer-events-auto' : 'pointer-events-none',
-              )}
-            >
-              <div className="overflow-hidden rounded-2xl border border-white/80 bg-white/90 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.16),0_4px_20px_-4px_rgba(37,99,235,0.10)] ring-1 ring-slate-200/80 backdrop-blur-xl">
-                <div className="h-1 w-full bg-gradient-to-r from-blue-400 via-[#2563eb] to-[#0f172a]" />
-
-                <div className="p-6 sm:p-7">
-                  <div className="mb-5">
-                    <h2 className="text-lg font-bold tracking-tight text-[#0f172a]">
-                      Create Account
-                    </h2>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Fill in your details below. Vouchers are delivered directly to your dashboard.
-                    </p>
-                  </div>
-
-                  {accountCreatedNotice ? (
-                    <div className="space-y-4">
-                      <Alert variant="success">
-                        <CheckCircle2 className="h-4 w-4" />
-                        <AlertTitle>Account registration submitted</AlertTitle>
-                        <AlertDescription>
-                          Your account has been created. Sign in once your account activation is
-                          complete to purchase and view vouchers in NETPASS.
-                        </AlertDescription>
-                      </Alert>
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          setAccountCreatedNotice(false)
-                          switchMode('login')
-                        }}
-                        className="w-full bg-[#2563eb] text-white hover:bg-[#1d4ed8]"
-                      >
-                        Continue to Sign In
-                        <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ) : (
                     <form
-                      onSubmit={registerForm.handleSubmit(onRegisterSubmit)}
-                      className="space-y-3.5"
+                      onSubmit={loginForm.handleSubmit(onLoginSubmit)}
+                      className="space-y-4"
                       noValidate
                     >
-                      {registerServerError && (
-                        <Alert variant="destructive">
+                      {loginServerError && (
+                        <Alert variant="destructive" className="rounded-xl">
                           <AlertCircle className="h-4 w-4" />
-                          <AlertDescription>{registerServerError}</AlertDescription>
+                          <AlertDescription>{loginServerError}</AlertDescription>
                         </Alert>
                       )}
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="register-fullName" className="text-[#0f172a]">
-                          Full Name
-                        </Label>
-                        <div className="relative">
-                          <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                          <Input
-                            id="register-fullName"
-                            autoComplete="name"
-                            placeholder="e.g. Adebayo Ojo"
-                            aria-invalid={Boolean(registerForm.formState.errors.fullName)}
-                            className="bg-white/90 pl-9"
-                            {...registerForm.register('fullName')}
-                          />
-                        </div>
-                        {registerForm.formState.errors.fullName && (
-                          <p className="text-xs font-medium text-destructive">
-                            {registerForm.formState.errors.fullName.message}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="register-matricNumber" className="text-[#0f172a]">
-                          Matric Number{' '}
-                          <span className="font-normal text-muted-foreground">(optional)</span>
-                        </Label>
-                        <div className="relative">
-                          <GraduationCap className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                          <Input
-                            id="register-matricNumber"
-                            placeholder="e.g. CSC/2021/042"
-                            aria-invalid={Boolean(registerForm.formState.errors.matricNumber)}
-                            className="bg-white/90 pl-9"
-                            {...registerForm.register('matricNumber')}
-                          />
-                        </div>
-                        {registerForm.formState.errors.matricNumber && (
-                          <p className="text-xs font-medium text-destructive">
-                            {registerForm.formState.errors.matricNumber.message}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="register-email" className="text-[#0f172a]">
+                        <Label htmlFor="login-email" className="text-xs font-semibold text-[#0f172a]">
                           Email address
                         </Label>
-                        <div className="relative">
-                          <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <div className="group relative">
+                          <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors duration-150 group-focus-within:text-[#2563eb]" />
                           <Input
-                            id="register-email"
+                            id="login-email"
                             type="email"
                             autoComplete="email"
                             placeholder="name@student.oauife.edu.ng"
-                            aria-invalid={Boolean(registerForm.formState.errors.email)}
-                            className="bg-white/90 pl-9"
-                            {...registerForm.register('email')}
+                            aria-invalid={Boolean(loginForm.formState.errors.email)}
+                            className={AUTH_INPUT_CLASS}
+                            {...loginForm.register('email')}
                           />
                         </div>
-                        {registerForm.formState.errors.email && (
+                        {loginForm.formState.errors.email && (
                           <p className="text-xs font-medium text-destructive">
-                            {registerForm.formState.errors.email.message}
+                            {loginForm.formState.errors.email.message}
                           </p>
                         )}
                       </div>
 
                       <div className="space-y-1.5">
-                        <Label htmlFor="register-password" className="text-[#0f172a]">
+                        <Label
+                          htmlFor="login-password"
+                          className="text-xs font-semibold text-[#0f172a]"
+                        >
                           Password
                         </Label>
-                        <div className="relative">
-                          <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <div className="group relative">
+                          <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors duration-150 group-focus-within:text-[#2563eb]" />
                           <Input
-                            id="register-password"
-                            type={showRegisterPassword ? 'text' : 'password'}
-                            autoComplete="new-password"
-                            placeholder="At least 8 characters"
-                            aria-invalid={Boolean(registerForm.formState.errors.password)}
-                            className="bg-white/90 pl-9 pr-10"
-                            {...registerForm.register('password')}
+                            id="login-password"
+                            type={showLoginPassword ? 'text' : 'password'}
+                            autoComplete="current-password"
+                            placeholder="Enter your password"
+                            aria-invalid={Boolean(loginForm.formState.errors.password)}
+                            className={cn(AUTH_INPUT_CLASS, 'pr-11')}
+                            {...loginForm.register('password')}
                           />
                           <button
                             type="button"
-                            onClick={() => setShowRegisterPassword((prev) => !prev)}
-                            aria-label={
-                              showRegisterPassword ? 'Hide password' : 'Show password'
-                            }
-                            className="absolute right-2.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                            onClick={() => setShowLoginPassword((prev) => !prev)}
+                            aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-[#0f172a]"
                           >
-                            {showRegisterPassword ? (
+                            {showLoginPassword ? (
                               <EyeOff className="h-4 w-4" />
                             ) : (
                               <Eye className="h-4 w-4" />
                             )}
                           </button>
                         </div>
-                        {registerForm.formState.errors.password && (
+                        {loginForm.formState.errors.password && (
                           <p className="text-xs font-medium text-destructive">
-                            {registerForm.formState.errors.password.message}
+                            {loginForm.formState.errors.password.message}
                           </p>
                         )}
                       </div>
 
-                      <div className="space-y-1.5">
-                        <Label htmlFor="register-confirmPassword" className="text-[#0f172a]">
-                          Confirm Password
-                        </Label>
-                        <div className="relative">
-                          <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                          <Input
-                            id="register-confirmPassword"
-                            type={showConfirmPassword ? 'text' : 'password'}
-                            autoComplete="new-password"
-                            placeholder="Re-enter your password"
-                            aria-invalid={Boolean(registerForm.formState.errors.confirmPassword)}
-                            className="bg-white/90 pl-9 pr-10"
-                            {...registerForm.register('confirmPassword')}
+                      {/* Remember me + Forgot password row */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <label
+                          htmlFor="login-remember-me"
+                          className="inline-flex cursor-pointer select-none items-center gap-2 text-xs font-medium text-slate-600 transition-colors hover:text-[#0f172a]"
+                        >
+                          <input
+                            id="login-remember-me"
+                            type="checkbox"
+                            checked={rememberMe}
+                            onChange={(e) => setRememberMe(e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300 text-[#2563eb] accent-[#2563eb] focus:ring-2 focus:ring-blue-600/20"
                           />
-                          <button
-                            type="button"
-                            onClick={() => setShowConfirmPassword((prev) => !prev)}
-                            aria-label={
-                              showConfirmPassword
-                                ? 'Hide confirm password'
-                                : 'Show confirm password'
-                            }
-                            className="absolute right-2.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                          >
-                            {showConfirmPassword ? (
-                              <EyeOff className="h-4 w-4" />
-                            ) : (
-                              <Eye className="h-4 w-4" />
-                            )}
-                          </button>
-                        </div>
-                        {registerForm.formState.errors.confirmPassword && (
-                          <p className="text-xs font-medium text-destructive">
-                            {registerForm.formState.errors.confirmPassword.message}
-                          </p>
-                        )}
+                          Remember me
+                        </label>
+
+                        <Link
+                          to="/forgot-password"
+                          className="text-xs font-semibold text-[#2563eb] transition-colors hover:text-[#1d4ed8] hover:underline"
+                        >
+                          Forgot password?
+                        </Link>
                       </div>
 
                       <Button
                         type="submit"
-                        className="mt-1 w-full bg-[#2563eb] text-white shadow-md shadow-blue-600/20 hover:bg-[#1d4ed8]"
-                        disabled={registerForm.formState.isSubmitting}
+                        className={AUTH_PRIMARY_BUTTON_CLASS}
+                        disabled={loginForm.formState.isSubmitting}
                       >
-                        {registerForm.formState.isSubmitting ? (
+                        {loginForm.formState.isSubmitting ? (
                           <>
                             <Loader2 className="h-4 w-4 animate-spin" />
-                            Creating account...
+                            Signing in...
                           </>
                         ) : (
                           <>
-                            Create Account
+                            Sign In
                             <ArrowRight className="h-4 w-4" />
                           </>
                         )}
                       </Button>
                     </form>
-                  )}
 
-                  <div className="mt-5 border-t border-slate-100 pt-4 text-center">
-                    <p className="text-sm text-muted-foreground">
-                      Already have an account?{' '}
-                      <button
-                        type="button"
-                        onClick={() => switchMode('login')}
-                        className="font-semibold text-[#2563eb] transition-colors hover:text-[#1d4ed8] hover:underline"
+                    <div className="mt-6 border-t border-slate-100 pt-4 text-center">
+                      <p className="text-sm text-slate-500">
+                        Don&apos;t have an account?{' '}
+                        <button
+                          type="button"
+                          onClick={() => switchMode('register')}
+                          className="font-semibold text-[#2563eb] transition-colors hover:text-[#1d4ed8] hover:underline"
+                        >
+                          Sign Up
+                        </button>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* ==================== BACK FACE: SIGN UP ==================== */}
+              <div
+                ref={backFaceRef}
+                aria-hidden={!isFlipped}
+                className={cn(
+                  'auth-flip-face auth-flip-face-back',
+                  isFlipped ? 'pointer-events-auto' : 'pointer-events-none',
+                )}
+              >
+                <div className={AUTH_CARD_SURFACE_CLASS}>
+                  <AuthCardAccentBar />
+
+                  <div className="p-5 sm:p-7">
+                    <div className="mb-5">
+                      <h2 className="text-base font-semibold tracking-tight text-[#0f172a]">
+                        Student registration
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Your INTECU vouchers are stored inside your dashboard for instant access.
+                      </p>
+                    </div>
+
+                    {accountCreatedNotice ? (
+                      <div className="space-y-4">
+                        <Alert variant="success" className="rounded-xl">
+                          <CheckCircle2 className="h-4 w-4" />
+                          <AlertTitle>Account registration submitted</AlertTitle>
+                          <AlertDescription>
+                            Your account has been created. Sign in once your account activation is
+                            complete to purchase and view vouchers in NETPASS.
+                          </AlertDescription>
+                        </Alert>
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            setAccountCreatedNotice(false)
+                            switchMode('login')
+                          }}
+                          className={AUTH_PRIMARY_BUTTON_CLASS}
+                        >
+                          Continue to Sign In
+                          <ArrowRight className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <form
+                        onSubmit={registerForm.handleSubmit(onRegisterSubmit)}
+                        className="space-y-3.5"
+                        noValidate
                       >
-                        Sign In
-                      </button>
-                    </p>
+                        {registerServerError && (
+                          <Alert variant="destructive" className="rounded-xl">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertDescription>{registerServerError}</AlertDescription>
+                          </Alert>
+                        )}
+
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="register-fullName"
+                            className="text-xs font-semibold text-[#0f172a]"
+                          >
+                            Full Name
+                          </Label>
+                          <div className="group relative">
+                            <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors duration-150 group-focus-within:text-[#2563eb]" />
+                            <Input
+                              id="register-fullName"
+                              autoComplete="name"
+                              placeholder="e.g. Adebayo Ojo"
+                              aria-invalid={Boolean(registerForm.formState.errors.fullName)}
+                              className={AUTH_INPUT_CLASS}
+                              {...registerForm.register('fullName')}
+                            />
+                          </div>
+                          {registerForm.formState.errors.fullName && (
+                            <p className="text-xs font-medium text-destructive">
+                              {registerForm.formState.errors.fullName.message}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="register-matricNumber"
+                            className="text-xs font-semibold text-[#0f172a]"
+                          >
+                            Matric Number{' '}
+                            <span className="font-normal text-slate-400">(optional)</span>
+                          </Label>
+                          <div className="group relative">
+                            <IdCard className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors duration-150 group-focus-within:text-[#2563eb]" />
+                            <Input
+                              id="register-matricNumber"
+                              placeholder="e.g. CSC/2021/042"
+                              aria-invalid={Boolean(registerForm.formState.errors.matricNumber)}
+                              className={AUTH_INPUT_CLASS}
+                              {...registerForm.register('matricNumber')}
+                            />
+                          </div>
+                          {registerForm.formState.errors.matricNumber && (
+                            <p className="text-xs font-medium text-destructive">
+                              {registerForm.formState.errors.matricNumber.message}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="register-email"
+                            className="text-xs font-semibold text-[#0f172a]"
+                          >
+                            Email address
+                          </Label>
+                          <div className="group relative">
+                            <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors duration-150 group-focus-within:text-[#2563eb]" />
+                            <Input
+                              id="register-email"
+                              type="email"
+                              autoComplete="email"
+                              placeholder="name@student.oauife.edu.ng"
+                              aria-invalid={Boolean(registerForm.formState.errors.email)}
+                              className={AUTH_INPUT_CLASS}
+                              {...registerForm.register('email')}
+                            />
+                          </div>
+                          {registerForm.formState.errors.email && (
+                            <p className="text-xs font-medium text-destructive">
+                              {registerForm.formState.errors.email.message}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="register-password"
+                            className="text-xs font-semibold text-[#0f172a]"
+                          >
+                            Password
+                          </Label>
+                          <div className="group relative">
+                            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors duration-150 group-focus-within:text-[#2563eb]" />
+                            <Input
+                              id="register-password"
+                              type={showRegisterPassword ? 'text' : 'password'}
+                              autoComplete="new-password"
+                              placeholder="At least 8 characters"
+                              aria-invalid={Boolean(registerForm.formState.errors.password)}
+                              className={cn(AUTH_INPUT_CLASS, 'pr-11')}
+                              {...registerForm.register('password')}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowRegisterPassword((prev) => !prev)}
+                              aria-label={showRegisterPassword ? 'Hide password' : 'Show password'}
+                              className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-[#0f172a]"
+                            >
+                              {showRegisterPassword ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                          <PasswordStrengthIndicator password={registerPasswordValue} />
+                          {registerForm.formState.errors.password && (
+                            <p className="text-xs font-medium text-destructive">
+                              {registerForm.formState.errors.password.message}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="register-confirmPassword"
+                            className="text-xs font-semibold text-[#0f172a]"
+                          >
+                            Confirm Password
+                          </Label>
+                          <div className="group relative">
+                            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition-colors duration-150 group-focus-within:text-[#2563eb]" />
+                            <Input
+                              id="register-confirmPassword"
+                              type={showConfirmPassword ? 'text' : 'password'}
+                              autoComplete="new-password"
+                              placeholder="Re-enter your password"
+                              aria-invalid={Boolean(registerForm.formState.errors.confirmPassword)}
+                              className={cn(AUTH_INPUT_CLASS, 'pr-11')}
+                              {...registerForm.register('confirmPassword')}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowConfirmPassword((prev) => !prev)}
+                              aria-label={
+                                showConfirmPassword
+                                  ? 'Hide confirm password'
+                                  : 'Show confirm password'
+                              }
+                              className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-[#0f172a]"
+                            >
+                              {showConfirmPassword ? (
+                                <EyeOff className="h-4 w-4" />
+                              ) : (
+                                <Eye className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                          {registerForm.formState.errors.confirmPassword && (
+                            <p className="text-xs font-medium text-destructive">
+                              {registerForm.formState.errors.confirmPassword.message}
+                            </p>
+                          )}
+                        </div>
+
+                        <Button
+                          type="submit"
+                          className={cn(AUTH_PRIMARY_BUTTON_CLASS, 'mt-1')}
+                          disabled={registerForm.formState.isSubmitting}
+                        >
+                          {registerForm.formState.isSubmitting ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Creating account...
+                            </>
+                          ) : (
+                            <>
+                              Create Account
+                              <ArrowRight className="h-4 w-4" />
+                            </>
+                          )}
+                        </Button>
+                      </form>
+                    )}
+
+                    <div className="mt-5 border-t border-slate-100 pt-4 text-center">
+                      <p className="text-sm text-slate-500">
+                        Already have an account?{' '}
+                        <button
+                          type="button"
+                          onClick={() => switchMode('login')}
+                          className="font-semibold text-[#2563eb] transition-colors hover:text-[#1d4ed8] hover:underline"
+                        >
+                          Sign In
+                        </button>
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
+
+        {/* Subtle Trust Footer */}
+        <AuthTrustFooter />
       </div>
     </div>
   )
