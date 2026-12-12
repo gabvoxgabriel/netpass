@@ -30,11 +30,15 @@ export function formatNaira(amountKobo: number): string {
  * Returns null if the input is not a positive valid monetary value.
  */
 export function parseNairaToKobo(nairaValue: string | number): number | null {
-  const numeric = typeof nairaValue === 'number' ? nairaValue : Number(String(nairaValue).trim())
-  if (!Number.isFinite(numeric) || numeric <= 0) {
+  const normalized =
+    typeof nairaValue === 'number'
+      ? nairaValue
+      : Number(String(nairaValue).trim().replace(/,/g, ''))
+  if (!Number.isFinite(normalized) || normalized <= 0) {
     return null
   }
-  return Math.round(numeric * 100)
+  const kobo = Math.round(normalized * 100)
+  return kobo > 0 ? kobo : null
 }
 
 export function koboToNairaInput(amountKobo: number): string {

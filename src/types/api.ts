@@ -54,7 +54,17 @@ export interface AdminUploadVouchersResponse {
   batchRef: string
 }
 
-export interface AdminUpsertPackageRequest {
+export interface AdminCreatePackageRequest {
+  id?: string
+  name: string
+  dataAllowanceLabel: string
+  validityLabel: string
+  description: string
+  priceKobo: number
+  isActive: boolean
+}
+
+export interface AdminUpdatePackageRequest {
   id: string
   name: string
   dataAllowanceLabel: string
@@ -63,6 +73,8 @@ export interface AdminUpsertPackageRequest {
   priceKobo: number
   isActive: boolean
 }
+
+export type AdminUpsertPackageRequest = AdminUpdatePackageRequest
 
 export interface AdminVoucherFilter {
   packageId?: string

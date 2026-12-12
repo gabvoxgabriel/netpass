@@ -1,19 +1,21 @@
 import { env } from '@/lib/env'
 import { maskVoucherCode } from '@/lib/format'
 import { getSupabaseClient } from '@/lib/supabase'
+import { slugifyPackageName } from '@/lib/utils'
 import { mockStore } from '@/mocks/store'
-import { mapPackageRow, PACKAGE_SELECT } from './packages.service'
+import { mapPackageRow } from './packages.service'
 import {
   isAdminRole,
+  type AdminCreatePackageRequest,
   type AdminOverviewMetrics,
   type AdminReportFilter,
   type AdminReportSummary,
   type AdminStudentAccount,
   type AdminTransactionFilter,
   type AdminTransactionRecord,
+  type AdminUpdatePackageRequest,
   type AdminUploadVouchersRequest,
   type AdminUploadVouchersResponse,
-  type AdminUpsertPackageRequest,
   type AdminVoucherFilter,
   type AdminVoucherStockItem,
   type OperationalSettings,
@@ -21,6 +23,19 @@ import {
   type VoucherPackage,
   type VoucherStockStatus,
 } from '@/types'
+
+function formatSupabaseError(
+  error: { message?: string; details?: string | null; code?: string | null } | null | undefined,
+  fallback: string,
+): string {
+  if (!error) return fallback
+  const message = error.message?.trim()
+  const details = error.details?.trim()
+  if (message && details && details !== message) {
+    return `${message} (${details})`
+  }
+  return message || fallback
+}
 
 function assertMockAdminAccess(): void {
   const role = mockStore.session?.user.role
@@ -92,9 +107,7 @@ export const adminService = {
 
     if (env.useMockAdapter) {
       assertMockAdminAccess()
-      return [...mockStore.packages].sort(
-        (a, b) => a.priceKobo - b.priceKobo || a.createdAt.localeCompare(b.createdAt),
-      )
+      return [...mockStore.packages].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     }
 
     const supabase = getSupabaseClient()
@@ -102,50 +115,50 @@ export const adminService = {
 
     const { data, error } = await supabase
       .from('packages')
-      .select(PACKAGE_SELECT)
-      .order('price_kobo', { ascending: true })
+      .select('*')
       .order('created_at', { ascending: true })
 
     if (error) {
-      throw new Error(error.message || 'Unable to load packages.')
+      throw new Error(formatSupabaseError(error, 'Unable to load packages.'))
     }
 
     return (data ?? []).map((row) => mapPackageRow(row as Record<string, unknown>))
   },
 
-  async upsertPackage(payload: AdminUpsertPackageRequest): Promise<VoucherPackage> {
+  async createPackage(payload: AdminCreatePackageRequest): Promise<VoucherPackage> {
     assertOnline()
+
+    const name = payload.name.trim()
+    const id = payload.id?.trim()
+      ? slugifyPackageName(payload.id)
+      : slugifyPackageName(name)
+    const data_allowance = payload.dataAllowanceLabel.trim() || 'Straight Access'
+    const validity = payload.validityLabel.trim()
+    const description = payload.description.trim()
+    const price_kobo = Math.round(payload.priceKobo)
+    const is_active = Boolean(payload.isActive)
+
+    if (!id) {
+      throw new Error('Unable to generate a valid package ID slug from the package name.')
+    }
+    if (!Number.isInteger(price_kobo) || price_kobo <= 0) {
+      throw new Error('Package price must be greater than ₦0.')
+    }
 
     if (env.useMockAdapter) {
       assertMockAdminAccess()
-      const now = new Date().toISOString()
-      const normalizedId = payload.id.trim().toLowerCase()
-
-      const idx = mockStore.packages.findIndex((p) => p.id === normalizedId)
-      if (idx !== -1) {
-        const updated: VoucherPackage = {
-          ...mockStore.packages[idx],
-          name: payload.name.trim(),
-          dataAllowanceLabel: payload.dataAllowanceLabel.trim(),
-          validityLabel: payload.validityLabel.trim(),
-          description: payload.description.trim(),
-          priceKobo: Math.round(payload.priceKobo),
-          isActive: payload.isActive,
-          id: normalizedId,
-        }
-        mockStore.packages[idx] = updated
-        return { ...updated }
+      if (mockStore.packages.some((p) => p.id === id)) {
+        throw new Error(`A package with ID "${id}" already exists.`)
       }
-
       const created: VoucherPackage = {
-        id: normalizedId,
-        name: payload.name.trim(),
-        dataAllowanceLabel: payload.dataAllowanceLabel.trim(),
-        validityLabel: payload.validityLabel.trim(),
-        description: payload.description.trim(),
-        priceKobo: Math.round(payload.priceKobo),
-        isActive: payload.isActive,
-        createdAt: now,
+        id,
+        name,
+        dataAllowanceLabel: data_allowance,
+        validityLabel: validity,
+        description,
+        priceKobo: price_kobo,
+        isActive: is_active,
+        createdAt: new Date().toISOString(),
       }
       mockStore.packages.push(created)
       return { ...created }
@@ -154,19 +167,92 @@ export const adminService = {
     const supabase = getSupabaseClient()
     if (!supabase) throw new Error('Backend connection is not configured.')
 
-    // TODO(backend): Invoke Supabase Edge Function `admin-update-package`.
-    // Server validates `admin`/`owner` role, integer `price_kobo > 0`, and audit logs changes.
-    const { data, error } = await supabase.functions.invoke<VoucherPackage>(
-      'admin-update-package',
-      {
-        body: payload,
-      },
-    )
+    const { data, error } = await supabase
+      .from('packages')
+      .insert({
+        id,
+        name,
+        data_allowance,
+        validity,
+        price_kobo,
+        is_active,
+        description,
+      })
+      .select()
+      .single()
 
-    if (error || !data) {
-      throw new Error(error?.message || 'Unable to save package.')
+    if (error) {
+      throw new Error(formatSupabaseError(error, 'Unable to create package.'))
     }
-    return data
+    if (!data) {
+      throw new Error('Package creation did not return a saved row.')
+    }
+
+    return mapPackageRow(data as Record<string, unknown>)
+  },
+
+  async updatePackage(payload: AdminUpdatePackageRequest): Promise<VoucherPackage> {
+    assertOnline()
+
+    const id = payload.id.trim()
+    const name = payload.name.trim()
+    const data_allowance = payload.dataAllowanceLabel.trim() || 'Straight Access'
+    const validity = payload.validityLabel.trim()
+    const description = payload.description.trim()
+    const price_kobo = Math.round(payload.priceKobo)
+    const is_active = Boolean(payload.isActive)
+
+    if (!id) {
+      throw new Error('Package ID is required to update a package.')
+    }
+    if (!Number.isInteger(price_kobo) || price_kobo <= 0) {
+      throw new Error('Package price must be greater than ₦0.')
+    }
+
+    if (env.useMockAdapter) {
+      assertMockAdminAccess()
+      const idx = mockStore.packages.findIndex((p) => p.id === id)
+      if (idx === -1) {
+        throw new Error(`Package "${id}" not found.`)
+      }
+      const updated: VoucherPackage = {
+        ...mockStore.packages[idx],
+        name,
+        dataAllowanceLabel: data_allowance,
+        validityLabel: validity,
+        description,
+        priceKobo: price_kobo,
+        isActive: is_active,
+      }
+      mockStore.packages[idx] = updated
+      return { ...updated }
+    }
+
+    const supabase = getSupabaseClient()
+    if (!supabase) throw new Error('Backend connection is not configured.')
+
+    const { data, error } = await supabase
+      .from('packages')
+      .update({
+        name,
+        data_allowance,
+        validity,
+        price_kobo,
+        is_active,
+        description,
+      })
+      .eq('id', id)
+      .select()
+      .single()
+
+    if (error) {
+      throw new Error(formatSupabaseError(error, 'Unable to update package.'))
+    }
+    if (!data) {
+      throw new Error('Package update did not return a saved row.')
+    }
+
+    return mapPackageRow(data as Record<string, unknown>)
   },
 
   async togglePackageStatus(packageId: string, isActive: boolean): Promise<VoucherPackage> {
@@ -183,17 +269,23 @@ export const adminService = {
     const supabase = getSupabaseClient()
     if (!supabase) throw new Error('Backend connection is not configured.')
 
-    // TODO(backend): Invoke `admin-update-package` with status toggle action.
-    const { data, error } = await supabase.functions.invoke<VoucherPackage>(
-      'admin-update-package',
-      {
-        body: { id: packageId, isActive },
-      },
-    )
-    if (error || !data) {
-      throw new Error(error?.message || 'Unable to update package status.')
+    const { data, error } = await supabase
+      .from('packages')
+      .update({ is_active: isActive })
+      .eq('id', packageId)
+      .select()
+
+    if (error) {
+      throw new Error(formatSupabaseError(error, 'Unable to update package status.'))
     }
-    return data
+
+    if (!data || data.length === 0) {
+      throw new Error(
+        'No package row was updated. Check your administrator permissions or verify this package exists.',
+      )
+    }
+
+    return mapPackageRow(data[0] as Record<string, unknown>)
   },
 
   async listVoucherStock(filter: AdminVoucherFilter = {}): Promise<AdminVoucherStockItem[]> {

@@ -78,7 +78,7 @@ export function AdminVouchersPage() {
   const [uploadError, setUploadError] = useState<string | null>(null)
 
   const { data: packages = [] } = useQuery({
-    queryKey: ['admin', 'packages'],
+    queryKey: ['admin-packages'],
     queryFn: () => adminService.listAllPackages(),
   })
 

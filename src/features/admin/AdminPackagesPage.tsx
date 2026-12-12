@@ -3,9 +3,10 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertCircle, ArrowLeft, Loader2, Pencil, Plus } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, Package, Pencil, Plus, X } from 'lucide-react'
 import { ErrorStateCard } from '@/components/ErrorStateCard'
 import { PageHeader } from '@/components/PageHeader'
+import { EmptyState } from '@/components/StateViews'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -32,15 +33,12 @@ import {
 } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDateTime, formatNaira, koboToNairaInput, parseNairaToKobo } from '@/lib/format'
+import { slugifyPackageName } from '@/lib/utils'
 import { adminService } from '@/services'
 import type { VoucherPackage } from '@/types'
 
 const packageFormSchema = z.object({
-  id: z
-    .string()
-    .trim()
-    .min(2, 'Package ID is required.')
-    .regex(/^[a-z0-9-]+$/, 'Use lowercase letters, numbers, and hyphens only.'),
+  id: z.string().trim(),
   name: z.string().trim().min(2, 'Package name is required.'),
   dataAllowanceLabel: z
     .string()
@@ -51,7 +49,7 @@ const packageFormSchema = z.object({
     .string()
     .trim()
     .refine((val) => parseNairaToKobo(val) !== null, 'Enter a valid price greater than ₦0.'),
-  description: z.string().trim().min(5, 'Provide a concise student-facing description.'),
+  description: z.string().trim(),
   isActive: z.boolean(),
 })
 
@@ -62,6 +60,10 @@ export function AdminPackagesPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingPackage, setEditingPackage] = useState<VoucherPackage | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const [banner, setBanner] = useState<{ variant: 'success' | 'destructive'; message: string } | null>(
+    null,
+  )
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   const {
     data: packages,
@@ -71,7 +73,7 @@ export function AdminPackagesPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ['admin', 'packages'],
+    queryKey: ['admin-packages'],
     queryFn: () => adminService.listAllPackages(),
   })
 
@@ -81,6 +83,7 @@ export function AdminPackagesPage() {
     reset,
     watch,
     setValue,
+    setError,
     formState: { errors },
   } = useForm<PackageFormValues>({
     resolver: zodResolver(packageFormSchema),
@@ -95,14 +98,37 @@ export function AdminPackagesPage() {
     },
   })
 
-  const upsertMutation = useMutation({
+  const invalidatePackageCaches = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['admin-packages'] }),
+      queryClient.invalidateQueries({ queryKey: ['admin', 'packages'] }),
+      queryClient.invalidateQueries({ queryKey: ['packages'] }),
+      queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] }),
+    ])
+  }
+
+  const saveMutation = useMutation({
     mutationFn: (values: PackageFormValues) => {
       const priceKobo = parseNairaToKobo(values.priceNaira)
       if (priceKobo === null) {
-        throw new Error('Invalid price value.')
+        throw new Error('Enter a valid price greater than ₦0.')
       }
-      return adminService.upsertPackage({
-        id: editingPackage?.id ?? values.id,
+
+      if (editingPackage) {
+        return adminService.updatePackage({
+          id: editingPackage.id,
+          name: values.name,
+          dataAllowanceLabel: values.dataAllowanceLabel,
+          validityLabel: values.validityLabel,
+          description: values.description,
+          priceKobo,
+          isActive: values.isActive,
+        })
+      }
+
+      const resolvedId = values.id.trim() || slugifyPackageName(values.name)
+      return adminService.createPackage({
+        id: resolvedId,
         name: values.name,
         dataAllowanceLabel: values.dataAllowanceLabel,
         validityLabel: values.validityLabel,
@@ -111,26 +137,46 @@ export function AdminPackagesPage() {
         isActive: values.isActive,
       })
     },
-    onSuccess: () => {
+    onSuccess: async (saved) => {
+      const wasEditing = Boolean(editingPackage)
       setDialogOpen(false)
       setEditingPackage(null)
       setFormError(null)
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'packages'] })
-      void queryClient.invalidateQueries({ queryKey: ['packages'] })
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] })
+      setBanner({
+        variant: 'success',
+        message: wasEditing
+          ? `Package "${saved.name}" updated.`
+          : `Package "${saved.name}" (${saved.id}) created.`,
+      })
+      await invalidatePackageCaches()
     },
     onError: (err) => {
-      setFormError(err instanceof Error ? err.message : 'Unable to save package.')
+      const message = err instanceof Error ? err.message : 'Unable to save package.'
+      setFormError(message)
+      setBanner({ variant: 'destructive', message })
     },
   })
 
   const toggleMutation = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       adminService.togglePackageStatus(id, isActive),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'packages'] })
-      void queryClient.invalidateQueries({ queryKey: ['packages'] })
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] })
+    onMutate: ({ id }) => {
+      setTogglingId(id)
+      setBanner(null)
+    },
+    onSuccess: async (updated) => {
+      setBanner({
+        variant: 'success',
+        message: `"${updated.name}" is now ${updated.isActive ? 'Active' : 'Inactive'}.`,
+      })
+      await invalidatePackageCaches()
+    },
+    onError: (err) => {
+      const message = err instanceof Error ? err.message : 'Unable to update package status.'
+      setBanner({ variant: 'destructive', message })
+    },
+    onSettled: () => {
+      setTogglingId(null)
     },
   })
 
@@ -164,11 +210,40 @@ export function AdminPackagesPage() {
     setDialogOpen(true)
   }
 
+  const handleFormSubmit = (values: PackageFormValues) => {
+    setFormError(null)
+
+    if (!editingPackage) {
+      const manualId = values.id.trim()
+      if (manualId && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(manualId)) {
+        setError('id', {
+          type: 'manual',
+          message: 'Use lowercase letters, numbers, and single hyphens only (e.g. 4h-campus-pass).',
+        })
+        return
+      }
+      const resolvedSlug = manualId || slugifyPackageName(values.name)
+      if (!resolvedSlug) {
+        setError('id', {
+          type: 'manual',
+          message: 'Provide a lowercase slug or include letters/numbers in the package name.',
+        })
+        return
+      }
+    }
+
+    saveMutation.mutate(values)
+  }
+
+  const watchedName = watch('name')
+  const watchedId = watch('id')
+  const autoSlugPreview = !editingPackage ? slugifyPackageName(watchedName ?? '') : ''
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Packages Management"
-        description="Create, edit, and activate or deactivate INTECU voucher packages. Prices are persisted server-side as integer kobo."
+        description="Create, edit, and activate or deactivate INTECU voucher packages. Prices are persisted as integer kobo."
         actions={
           <Button size="sm" onClick={openCreateDialog}>
             <Plus className="h-4 w-4" />
@@ -176,6 +251,25 @@ export function AdminPackagesPage() {
           </Button>
         }
       />
+
+      {banner && (
+        <Alert variant={banner.variant} className="pr-10">
+          {banner.variant === 'success' ? (
+            <CheckCircle2 className="h-4 w-4" />
+          ) : (
+            <AlertCircle className="h-4 w-4" />
+          )}
+          <AlertDescription>{banner.message}</AlertDescription>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Dismiss message"
+            className="absolute right-3 top-3 rounded p-0.5 opacity-70 transition-opacity hover:opacity-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </Alert>
+      )}
 
       {isLoading ? (
         <Skeleton className="h-64 w-full rounded-lg" />
@@ -191,6 +285,18 @@ export function AdminPackagesPage() {
             to: '/admin',
             icon: <ArrowLeft className="h-4 w-4" />,
           }}
+        />
+      ) : (packages ?? []).length === 0 ? (
+        <EmptyState
+          icon={<Package className="h-5 w-5" />}
+          title="No packages yet"
+          description="Create your first INTECU internet voucher package to make it available in the catalog."
+          action={
+            <Button size="sm" onClick={openCreateDialog}>
+              <Plus className="h-4 w-4" />
+              New package
+            </Button>
+          }
         />
       ) : (
         <Card>
@@ -223,7 +329,7 @@ export function AdminPackagesPage() {
                       <div className="flex items-center gap-2.5">
                         <Switch
                           checked={pkg.isActive}
-                          disabled={toggleMutation.isPending}
+                          disabled={toggleMutation.isPending && togglingId === pkg.id}
                           aria-label={`Toggle ${pkg.name} active status`}
                           onCheckedChange={(checked) =>
                             toggleMutation.mutate({ id: pkg.id, isActive: checked })
@@ -256,16 +362,12 @@ export function AdminPackagesPage() {
           <DialogHeader>
             <DialogTitle>{editingPackage ? 'Edit package' : 'Create voucher package'}</DialogTitle>
             <DialogDescription>
-              Authoritative package prices are converted to integer kobo and saved via the
-              `admin-update-package` service contract.
+              Authoritative package prices are converted from Naira to integer kobo and saved
+              directly to the packages catalog.
             </DialogDescription>
           </DialogHeader>
 
-          <form
-            onSubmit={handleSubmit((values) => upsertMutation.mutate(values))}
-            className="space-y-4"
-            noValidate
-          >
+          <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4" noValidate>
             {formError && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
@@ -283,13 +385,23 @@ export function AdminPackagesPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="pkg-id">Package ID</Label>
+                <Label htmlFor="pkg-id">
+                  Package ID{' '}
+                  {!editingPackage && (
+                    <span className="font-normal text-muted-foreground">(optional)</span>
+                  )}
+                </Label>
                 <Input
                   id="pkg-id"
-                  placeholder="14d-student-pass"
+                  placeholder={autoSlugPreview || '14d-student-pass'}
                   disabled={Boolean(editingPackage)}
                   {...register('id')}
                 />
+                {!editingPackage && !watchedId?.trim() && autoSlugPreview && !errors.id && (
+                  <p className="text-xs text-muted-foreground">
+                    Auto-generated slug: <code className="font-mono">{autoSlugPreview}</code>
+                  </p>
+                )}
                 {errors.id && (
                   <p className="text-xs font-medium text-destructive">{errors.id.message}</p>
                 )}
@@ -367,12 +479,12 @@ export function AdminPackagesPage() {
                 type="button"
                 variant="outline"
                 onClick={() => setDialogOpen(false)}
-                disabled={upsertMutation.isPending}
+                disabled={saveMutation.isPending}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={upsertMutation.isPending}>
-                {upsertMutation.isPending ? (
+              <Button type="submit" disabled={saveMutation.isPending}>
+                {saveMutation.isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
                     Saving...
