@@ -25,7 +25,7 @@ import {
 } from '@/components/CampusSidebarWidgets'
 import {
   GMAIL_DESK_EMAIL,
-  GMAIL_DESK_MAILTO,
+  GmailDeskEmailLink,
 } from '@/components/GmailDeskActions'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -449,13 +449,10 @@ export function PublicLayout() {
                 </p>
                 <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
                   <span className="font-semibold text-navy">Automated Gmail Desk:</span>
-                  <a
-                    href={GMAIL_DESK_MAILTO}
-                    className="inline-flex items-center gap-1.5 break-all font-mono font-medium text-primary hover:underline"
-                  >
+                  <GmailDeskEmailLink className="inline-flex items-center gap-1.5 break-all font-mono font-medium text-primary hover:underline">
                     <Mail className="h-3.5 w-3.5 shrink-0" />
                     {GMAIL_DESK_EMAIL}
-                  </a>
+                  </GmailDeskEmailLink>
                 </div>
               </div>
               <div>

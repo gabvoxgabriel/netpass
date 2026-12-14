@@ -10,8 +10,8 @@ import {
   Ticket,
 } from 'lucide-react'
 import {
-  GMAIL_DESK_EMAIL,
   GmailDeskActions,
+  GmailDeskEmailLink,
 } from '@/components/GmailDeskActions'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -19,34 +19,65 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 const FAQS = [
   {
-    q: 'How do I order OAU INTECU vouchers via Gmail (netpass.confirm@gmail.com)?',
-    a: 'Send "Hi" to netpass.confirm@gmail.com to get the live package menu and real-time voucher stock counts. Then reply in the same email thread with a 2-letter code: 1T or 1L (4-Hour Campus Pass), 2T or 2L (14-Day Student Pass), or 3T or 3L (1-Month Scholar Pass) — where T is Virtual Bank Transfer and L is Card/USSD checkout link. You can also order in bulk up to 10 vouchers (e.g. 2T x3).',
+    id: 'gmail-order',
+    q: (
+      <>
+        How do I order OAU INTECU vouchers via Gmail (
+        <GmailDeskEmailLink className="break-all font-mono text-primary underline-offset-4 hover:underline" />
+        )?
+      </>
+    ),
+    a: (
+      <>
+        Send &ldquo;Hi&rdquo; to{' '}
+        <GmailDeskEmailLink className="break-all font-mono font-semibold text-primary underline-offset-4 hover:underline" />{' '}
+        to get the live package menu and real-time voucher stock counts. Then reply in the same
+        email thread with a 2-letter code: 1T or 1L (4-Hour Campus Pass), 2T or 2L (14-Day Student
+        Pass), or 3T or 3L (1-Month Scholar Pass) — where T is Virtual Bank Transfer and L is
+        Card/USSD checkout link. You can also order in bulk up to 10 vouchers (e.g. 2T x3).
+      </>
+    ),
   },
   {
+    id: 'gmail-password',
     q: 'Where do I find my voucher password for Gmail orders?',
     a: 'For screen privacy, the voucher password is masked inside the email body. Open the attached official NETPASS PDF Receipt in the same email thread to view both your full INTECU Username and Password.',
   },
   {
+    id: 'gmail-spam',
     q: 'What should I do if the Gmail automated reply lands in Spam or Junk?',
-    a: 'If your first reply from netpass.confirm@gmail.com does not appear in your Inbox within 1 minute, open your Spam or Junk folder, locate the message, and tap "Report not spam" (or "Not spam"). Future menus, payment instructions, and PDF receipts will then arrive directly in your Inbox.',
+    a: (
+      <>
+        If your first reply from{' '}
+        <GmailDeskEmailLink className="break-all font-mono font-semibold text-primary underline-offset-4 hover:underline" />{' '}
+        does not appear in your Inbox within 1 minute, open your Spam or Junk folder, locate the
+        message, and tap &ldquo;Report not spam&rdquo; (or &ldquo;Not spam&rdquo;). Future menus,
+        payment instructions, and PDF receipts will then arrive directly in your Inbox.
+      </>
+    ),
   },
   {
+    id: 'retrieve-voucher',
     q: 'How do I retrieve a voucher I bought earlier on the web portal?',
     a: 'Sign in to your NETPASS account and open My Vouchers (or click the purchase in your Dashboard). Click "Reveal voucher" to fetch your owned code securely from the server and copy it to your clipboard.',
   },
   {
+    id: 'account-storage',
     q: 'Why does the web portal store vouchers in my account instead of showing them publicly?',
     a: 'Keeping web portal vouchers inside your authenticated NETPASS account protects your credentials from interception and guarantees you always have one reliable place to retrieve past purchases. If you order via Gmail instead, credentials are delivered privately inside an attached PDF receipt.',
   },
   {
+    id: 'pending-payment',
     q: 'My payment status says "Pending" or "Verifying Payment". What should I do?',
     a: 'Wait a few moments and click "Refresh status" on the payment status page or inside your Purchase Details. NETPASS waits for authoritative backend/gateway confirmation before marking an order paid.',
   },
   {
+    id: 'fulfilment-exception',
     q: 'What does "Fulfilment Exception" mean?',
     a: 'It means your payment was recorded, but automatic voucher assignment could not complete immediately (for example, temporary stock depletion). Do not pay twice—note your payment reference and contact the campus support desk so operations can resolve or refund your order.',
   },
   {
+    id: 'offline-usage',
     q: 'Why can’t I buy or reveal vouchers while offline?',
     a: 'To protect your account and prevent stale pricing or leaked voucher credentials, NETPASS never caches sessions, purchase records, usernames, or voucher passwords offline. Reconnect to campus Wi-Fi or mobile data to complete checkout or view credentials.',
   },
@@ -71,7 +102,7 @@ export function SupportPage() {
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8">
           {FAQS.map((item) => (
-            <Card key={item.q}>
+            <Card key={item.id}>
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-start gap-2.5 text-base">
                   <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
@@ -98,9 +129,7 @@ export function SupportPage() {
                 Order vouchers 24/7 via Gmail without a web account or check live package stock by
                 sending <strong className="font-semibold text-navy">&ldquo;Hi&rdquo;</strong> to:
               </p>
-              <p className="break-all rounded-md border border-border bg-surface-subtle px-3 py-2 font-mono text-xs font-semibold text-navy">
-                {GMAIL_DESK_EMAIL}
-              </p>
+              <GmailDeskEmailLink className="block break-all rounded-md border border-border bg-surface-subtle px-3 py-2 font-mono text-xs font-semibold text-navy transition-colors hover:border-blue-300 hover:bg-blue-50/60 hover:text-primary" />
               <GmailDeskActions compact />
             </CardContent>
           </Card>

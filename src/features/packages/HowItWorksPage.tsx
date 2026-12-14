@@ -18,8 +18,8 @@ import {
   Wifi,
 } from 'lucide-react'
 import {
-  GMAIL_DESK_EMAIL,
   GmailDeskActions,
+  GmailDeskEmailLink,
 } from '@/components/GmailDeskActions'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -50,16 +50,24 @@ const PURCHASE_STEPS = [
 
 const GMAIL_STEPS = [
   {
+    id: 'gmail-step-1',
     icon: Send,
-    title: '1. Send "Hi" to netpass.confirm@gmail.com',
+    title: (
+      <>
+        1. Send &ldquo;Hi&rdquo; to{' '}
+        <GmailDeskEmailLink className="break-all font-mono text-primary underline-offset-4 hover:underline" />
+      </>
+    ),
     body: 'Start a fresh email with "Hi" in the subject or body. The automated desk replies within seconds with the live package menu, current prices, and real-time voucher stock counts.',
   },
   {
+    id: 'gmail-step-2',
     icon: MessageSquareReply,
     title: '2. Reply with a 2-letter code in the same thread',
     body: 'Pick your preferred plan and payment method (e.g. 1T, 2L, 3T) and reply directly inside the same email thread. Need more than one voucher? Add a quantity like 2T x3 (up to 10 vouchers per order).',
   },
   {
+    id: 'gmail-step-3',
     icon: FileText,
     title: '3. Pay & receive your official PDF receipt',
     body: 'Complete payment via the generated virtual bank transfer account or Novac Card/USSD checkout link. Once confirmed, your INTECU Username and official NETPASS PDF Receipt arrive automatically in the same thread.',
@@ -181,7 +189,9 @@ export function HowItWorksPage() {
                 id="gmail-ordering-heading"
                 className="mt-2.5 text-xl font-bold tracking-tight text-navy sm:text-2xl"
               >
-                Option 2: Instant Order via Gmail ({GMAIL_DESK_EMAIL})
+                Option 2: Instant Order via Gmail (
+                <GmailDeskEmailLink className="break-all text-primary underline-offset-4 hover:underline" />
+                )
               </h2>
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                 Purchase OAU INTECU vouchers straight from your Gmail app without creating or
@@ -195,9 +205,7 @@ export function HowItWorksPage() {
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   NETPASS Gmail Automated Desk
                 </p>
-                <p className="mt-0.5 break-all font-mono text-sm font-semibold text-navy">
-                  {GMAIL_DESK_EMAIL}
-                </p>
+                <GmailDeskEmailLink className="mt-0.5 inline-block break-all font-mono text-sm font-semibold text-navy underline-offset-4 transition-colors hover:text-primary hover:underline" />
               </div>
               <GmailDeskActions compact />
             </div>
@@ -209,7 +217,7 @@ export function HowItWorksPage() {
               const Icon = step.icon
               return (
                 <div
-                  key={step.title}
+                  key={step.id}
                   className="rounded-lg border border-border bg-surface-subtle/40 p-4"
                 >
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-primary">

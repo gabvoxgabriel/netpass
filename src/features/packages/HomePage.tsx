@@ -13,8 +13,8 @@ import {
   Zap,
 } from 'lucide-react'
 import {
-  GMAIL_DESK_EMAIL,
   GmailDeskActions,
+  GmailDeskEmailLink,
 } from '@/components/GmailDeskActions'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -73,8 +73,13 @@ const GMAIL_STEPS = [
     step: '01',
     icon: Send,
     title: 'Send "Hi" to get live stock',
-    description:
-      'Email "Hi" to netpass.confirm@gmail.com to receive the live package menu and real-time voucher stock counts.',
+    description: (
+      <>
+        Email &ldquo;Hi&rdquo; to{' '}
+        <GmailDeskEmailLink className="break-all font-mono font-semibold text-primary underline-offset-4 hover:underline" />{' '}
+        to receive the live package menu and real-time voucher stock counts.
+      </>
+    ),
   },
   {
     step: '02',
@@ -100,8 +105,14 @@ const FAQ_PREVIEW = [
   },
   {
     question: 'Do I need an account before buying a voucher?',
-    answer:
-      'Web portal checkout requires a student account so your vouchers stay saved online. Prefer no account? Send "Hi" to netpass.confirm@gmail.com to order directly via Gmail.',
+    answer: (
+      <>
+        Web portal checkout requires a student account so your vouchers stay saved online. Prefer no
+        account? Send &ldquo;Hi&rdquo; to{' '}
+        <GmailDeskEmailLink className="break-all font-mono font-semibold text-primary underline-offset-4 hover:underline" />{' '}
+        to order directly via Gmail.
+      </>
+    ),
   },
   {
     question: 'What happens if my payment is still processing?',
@@ -220,9 +231,7 @@ export function HomePage() {
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Official Automated Desk Address
                   </p>
-                  <p className="mt-1 break-all font-mono text-sm font-semibold text-navy sm:text-base">
-                    {GMAIL_DESK_EMAIL}
-                  </p>
+                  <GmailDeskEmailLink className="mt-1 inline-block break-all font-mono text-sm font-semibold text-navy underline-offset-4 transition-colors hover:text-primary hover:underline sm:text-base" />
                 </div>
                 <GmailDeskActions compact />
               </div>

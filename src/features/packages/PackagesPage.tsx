@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, Mail } from 'lucide-react'
 import {
-  GMAIL_DESK_EMAIL,
   GmailDeskActions,
+  GmailDeskEmailLink,
 } from '@/components/GmailDeskActions'
 import { PageHeader } from '@/components/PageHeader'
 import { PackageGrid } from './PackageGrid'
@@ -30,9 +30,7 @@ export function PackagesPage() {
               </p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
                 Send <strong className="font-semibold text-navy">&ldquo;Hi&rdquo;</strong> to{' '}
-                <span className="break-all font-mono font-semibold text-navy">
-                  {GMAIL_DESK_EMAIL}
-                </span>{' '}
+                <GmailDeskEmailLink className="break-all font-mono font-semibold text-primary underline-offset-4 hover:underline" />{' '}
                 and reply with any package code:{' '}
                 <code className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
                   1T/1L
