@@ -4,22 +4,39 @@ import {
   Clock,
   HelpCircle,
   Lock,
+  Mail,
   MapPin,
   RefreshCw,
   Ticket,
 } from 'lucide-react'
+import {
+  GMAIL_DESK_EMAIL,
+  GmailDeskActions,
+} from '@/components/GmailDeskActions'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 const FAQS = [
   {
-    q: 'How do I retrieve a voucher I bought earlier?',
+    q: 'How do I order OAU INTECU vouchers via Gmail (netpass.confirm@gmail.com)?',
+    a: 'Send "Hi" to netpass.confirm@gmail.com to get the live package menu and real-time voucher stock counts. Then reply in the same email thread with a 2-letter code: 1T or 1L (4-Hour Campus Pass), 2T or 2L (14-Day Student Pass), or 3T or 3L (1-Month Scholar Pass) — where T is Virtual Bank Transfer and L is Card/USSD checkout link. You can also order in bulk up to 10 vouchers (e.g. 2T x3).',
+  },
+  {
+    q: 'Where do I find my voucher password for Gmail orders?',
+    a: 'For screen privacy, the voucher password is masked inside the email body. Open the attached official NETPASS PDF Receipt in the same email thread to view both your full INTECU Username and Password.',
+  },
+  {
+    q: 'What should I do if the Gmail automated reply lands in Spam or Junk?',
+    a: 'If your first reply from netpass.confirm@gmail.com does not appear in your Inbox within 1 minute, open your Spam or Junk folder, locate the message, and tap "Report not spam" (or "Not spam"). Future menus, payment instructions, and PDF receipts will then arrive directly in your Inbox.',
+  },
+  {
+    q: 'How do I retrieve a voucher I bought earlier on the web portal?',
     a: 'Sign in to your NETPASS account and open My Vouchers (or click the purchase in your Dashboard). Click "Reveal voucher" to fetch your owned code securely from the server and copy it to your clipboard.',
   },
   {
-    q: 'Why does NETPASS store vouchers in my account instead of sending them externally?',
-    a: 'Keeping vouchers inside your authenticated NETPASS account protects your code from interception and guarantees you always have one reliable place to retrieve past purchases.',
+    q: 'Why does the web portal store vouchers in my account instead of showing them publicly?',
+    a: 'Keeping web portal vouchers inside your authenticated NETPASS account protects your credentials from interception and guarantees you always have one reliable place to retrieve past purchases. If you order via Gmail instead, credentials are delivered privately inside an attached PDF receipt.',
   },
   {
     q: 'My payment status says "Pending" or "Verifying Payment". What should I do?',
@@ -69,6 +86,25 @@ export function SupportPage() {
         </div>
 
         <div className="space-y-4 lg:col-span-4">
+          <Card className="border-blue-200/80">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Mail className="h-4 w-4 text-primary" />
+                Automated Order &amp; Support Desk
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm text-muted-foreground">
+              <p className="text-xs leading-relaxed">
+                Order vouchers 24/7 via Gmail without a web account or check live package stock by
+                sending <strong className="font-semibold text-navy">&ldquo;Hi&rdquo;</strong> to:
+              </p>
+              <p className="break-all rounded-md border border-border bg-surface-subtle px-3 py-2 font-mono text-xs font-semibold text-navy">
+                {GMAIL_DESK_EMAIL}
+              </p>
+              <GmailDeskActions compact />
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Campus Support Desk</CardTitle>

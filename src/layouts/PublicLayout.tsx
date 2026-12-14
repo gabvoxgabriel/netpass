@@ -7,6 +7,7 @@ import {
   Home,
   LayoutDashboard,
   LogIn,
+  Mail,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -22,6 +23,10 @@ import {
   IntecuNetworkStatusBadge,
   type CoverageModalView,
 } from '@/components/CampusSidebarWidgets'
+import {
+  GMAIL_DESK_EMAIL,
+  GMAIL_DESK_MAILTO,
+} from '@/components/GmailDeskActions'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/AuthContext'
 import { cn } from '@/lib/utils'
@@ -442,6 +447,16 @@ export function PublicLayout() {
                   Online voucher purchase and secure account retrieval for Obafemi Awolowo
                   University (OAU) students using INTECU campus internet services.
                 </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
+                  <span className="font-semibold text-navy">Automated Gmail Desk:</span>
+                  <a
+                    href={GMAIL_DESK_MAILTO}
+                    className="inline-flex items-center gap-1.5 break-all font-mono font-medium text-primary hover:underline"
+                  >
+                    <Mail className="h-3.5 w-3.5 shrink-0" />
+                    {GMAIL_DESK_EMAIL}
+                  </a>
+                </div>
               </div>
               <div>
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-navy">
@@ -500,7 +515,10 @@ export function PublicLayout() {
             </div>
             <div className="mt-8 flex flex-col gap-2 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
               <p>© {new Date().getFullYear()} NETPASS. Built for OAU students using INTECU Wi-Fi.</p>
-              <p>Vouchers are delivered and stored exclusively inside your NETPASS account.</p>
+              <p>
+                Web orders are stored in your NETPASS account; Gmail orders arrive as official PDF
+                receipts.
+              </p>
             </div>
           </div>
         </footer>

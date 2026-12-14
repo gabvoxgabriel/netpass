@@ -3,11 +3,19 @@ import {
   ArrowRight,
   BookmarkCheck,
   CheckCircle2,
+  FileText,
   HelpCircle,
   KeyRound,
+  Mail,
+  MessageSquareReply,
+  Send,
   ShieldCheck,
   Zap,
 } from 'lucide-react'
+import {
+  GMAIL_DESK_EMAIL,
+  GmailDeskActions,
+} from '@/components/GmailDeskActions'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { PackageGrid } from './PackageGrid'
@@ -60,16 +68,40 @@ const HOW_STEPS = [
   },
 ]
 
+const GMAIL_STEPS = [
+  {
+    step: '01',
+    icon: Send,
+    title: 'Send "Hi" to get live stock',
+    description:
+      'Email "Hi" to netpass.confirm@gmail.com to receive the live package menu and real-time voucher stock counts.',
+  },
+  {
+    step: '02',
+    icon: MessageSquareReply,
+    title: 'Reply with a 2-letter code',
+    description:
+      'Reply in the same thread with 1T / 1L (4-Hour Campus Pass), 2T / 2L (14-Day Student Pass), or 3T / 3L (1-Month Scholar Pass). Use T for Bank Transfer, L for Card/USSD, or bulk like 2T x3 (up to 10).',
+  },
+  {
+    step: '03',
+    icon: FileText,
+    title: 'Pay & receive PDF receipt',
+    description:
+      'Pay via virtual bank transfer or Novac checkout link and automatically receive your INTECU Username and official NETPASS PDF Receipt (with both Username & Password) in the same thread.',
+  },
+]
+
 const FAQ_PREVIEW = [
   {
     question: 'Where do I find my voucher after paying?',
     answer:
-      'Once the backend confirms your payment, your voucher appears immediately on the confirmation screen and remains saved under My Vouchers in your NETPASS account.',
+      'For web portal orders, your voucher appears immediately on the confirmation screen and stays saved under My Vouchers. For Gmail orders, your INTECU Username and official NETPASS PDF Receipt (containing both Username & Password) arrive automatically in the same email thread.',
   },
   {
     question: 'Do I need an account before buying a voucher?',
     answer:
-      'Yes. Signing in before checkout ensures your purchased voucher is linked directly to your account so you can retrieve it anytime.',
+      'Web portal checkout requires a student account so your vouchers stay saved online. Prefer no account? Send "Hi" to netpass.confirm@gmail.com to order directly via Gmail.',
   },
   {
     question: 'What happens if my payment is still processing?',
@@ -163,6 +195,95 @@ export function HomePage() {
         </div>
 
         <PackageGrid limit={3} />
+
+        {/* Gmail Automated Desk Card */}
+        <Card className="mt-8 overflow-hidden border-blue-200/80 bg-white shadow-card">
+          <CardContent className="p-5 sm:p-7 lg:p-8">
+            <div className="flex flex-col gap-5 border-b border-border pb-6 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0 max-w-2xl">
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-primary">
+                  <Mail className="h-3.5 w-3.5 shrink-0" />
+                  NETPASS Gmail Automated Desk
+                </div>
+                <h3 className="mt-3 text-xl font-bold tracking-tight text-navy sm:text-2xl">
+                  Order Directly via Gmail (No Account Needed)
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                  Buy OAU INTECU Wi-Fi vouchers straight from your Gmail inbox without creating a
+                  web account. Automated replies run 24/7 with live stock checks and official PDF
+                  receipts.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface-subtle/70 p-4 lg:min-w-[300px] lg:shrink-0">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Official Automated Desk Address
+                  </p>
+                  <p className="mt-1 break-all font-mono text-sm font-semibold text-navy sm:text-base">
+                    {GMAIL_DESK_EMAIL}
+                  </p>
+                </div>
+                <GmailDeskActions compact />
+              </div>
+            </div>
+
+            <div className="mt-6 grid gap-4 md:grid-cols-3">
+              {GMAIL_STEPS.map((item) => {
+                const Icon = item.icon
+                return (
+                  <div
+                    key={item.step}
+                    className="rounded-lg border border-border bg-surface-subtle/50 p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-semibold text-primary">
+                        STEP {item.step}
+                      </span>
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-primary">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                    </div>
+                    <h4 className="mt-2.5 text-sm font-semibold text-navy">{item.title}</h4>
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
+                      {item.description}
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span className="font-medium text-navy">Quick codes:</span>
+                <code className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
+                  1T / 1L
+                </code>
+                <code className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
+                  2T / 2L
+                </code>
+                <code className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
+                  3T / 3L
+                </code>
+                <span>
+                  (<strong className="font-semibold text-navy">T</strong> = Bank Transfer,{' '}
+                  <strong className="font-semibold text-navy">L</strong> = Card/USSD, bulk e.g.{' '}
+                  <code className="rounded border border-border bg-surface-subtle px-1 py-0.5 font-mono text-[11px] font-semibold text-navy">
+                    2T x3
+                  </code>
+                  )
+                </span>
+              </div>
+
+              <Button asChild variant="link" size="sm" className="h-auto self-start p-0 sm:self-auto">
+                <Link to="/how-it-works#gmail-ordering">
+                  Full Gmail order guide
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </section>
 
       {/* How It Works Section */}
