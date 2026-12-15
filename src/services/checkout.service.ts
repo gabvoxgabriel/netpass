@@ -155,7 +155,7 @@ export const checkoutService = {
         authorizationUrl: null,
         expiresAt,
         message:
-          'Checkout order created in pending state. Redirect to the live payment gateway will activate once the Supabase `create-checkout` Edge Function and gateway webhooks are connected.',
+          'Checkout order created in pending state. Redirect to the live payment gateway will activate once payment processing and gateway webhooks are connected.',
       }
     }
 

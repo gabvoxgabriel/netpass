@@ -117,20 +117,19 @@ export function SupportPage() {
         </div>
 
         <div className="space-y-4 lg:col-span-4">
-          <Card className="border-blue-200/80">
+          <Card className="border-slate-200/90">
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Mail className="h-4 w-4 text-primary" />
+                <Mail className="h-4 w-4 text-[#2563EB]" />
                 Automated Order &amp; Support Desk
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3 text-sm text-muted-foreground">
+            <CardContent className="space-y-3.5 text-sm text-muted-foreground">
               <p className="text-xs leading-relaxed">
                 Order vouchers 24/7 via Gmail without a web account or check live package stock by
-                sending <strong className="font-semibold text-navy">&ldquo;Hi&rdquo;</strong> to:
+                sending <strong className="font-semibold text-[#0F172A]">&ldquo;Hi&rdquo;</strong>.
               </p>
-              <GmailDeskEmailLink className="block break-all rounded-md border border-border bg-surface-subtle px-3 py-2 font-mono text-xs font-semibold text-navy transition-colors hover:border-blue-300 hover:bg-blue-50/60 hover:text-primary" />
-              <GmailDeskActions compact />
+              <GmailDeskActions compact stacked />
             </CardContent>
           </Card>
 

@@ -100,7 +100,7 @@ function pickHighestRole(rows: Array<{ role?: unknown }>): UserRole {
 async function fetchAuthoritativeUserRole(userId: string): Promise<UserRole> {
   const supabase = getSupabaseClient()
   if (!supabase) {
-    throw new Error('Supabase client is not configured.')
+    throw new Error('Authentication service is not configured.')
   }
 
   const { data, error } = await supabase

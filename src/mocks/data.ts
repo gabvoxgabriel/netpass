@@ -497,6 +497,6 @@ export const INITIAL_MOCK_SETTINGS: OperationalSettings = {
   supportDeskLocation: 'INTECU Building, Computer Centre Annex, OAU Campus',
   supportHours: 'Monday – Friday, 8:00 AM – 4:00 PM WAT',
   operationalNotice:
-    'Live payment gateway webhook reconciliation and Supabase Edge Functions are scheduled for backend integration.',
+    'Live payment gateway webhook reconciliation and backend fulfillment services are scheduled for integration.',
   updatedAt: '2026-12-07T08:00:00.000Z',
 }

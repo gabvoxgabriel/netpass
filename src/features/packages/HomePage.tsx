@@ -3,12 +3,9 @@ import {
   ArrowRight,
   BookmarkCheck,
   CheckCircle2,
-  FileText,
   HelpCircle,
   KeyRound,
   Mail,
-  MessageSquareReply,
-  Send,
   ShieldCheck,
   Zap,
 } from 'lucide-react'
@@ -70,31 +67,26 @@ const HOW_STEPS = [
 
 const GMAIL_STEPS = [
   {
-    step: '01',
-    icon: Send,
-    title: 'Send "Hi" to get live stock',
-    description: (
-      <>
-        Email &ldquo;Hi&rdquo; to{' '}
-        <GmailDeskEmailLink className="break-all font-mono font-semibold text-primary underline-offset-4 hover:underline" />{' '}
-        to receive the live package menu and real-time voucher stock counts.
-      </>
-    ),
+    number: '1',
+    title: 'Send "Hi"',
+    detail: 'Receive live plans and real-time voucher stock counts.',
   },
   {
-    step: '02',
-    icon: MessageSquareReply,
-    title: 'Reply with a 2-letter code',
-    description:
-      'Reply in the same thread with 1T / 1L (4-Hour Campus Pass), 2T / 2L (14-Day Student Pass), or 3T / 3L (1-Month Scholar Pass). Use T for Bank Transfer, L for Card/USSD, or bulk like 2T x3 (up to 10).',
+    number: '2',
+    title: 'Reply with 1T / 2T / 3T',
+    detail: 'T for Bank Transfer, L for Card/USSD, or bulk like 2T x3.',
   },
   {
-    step: '03',
-    icon: FileText,
-    title: 'Pay & receive PDF receipt',
-    description:
-      'Pay via virtual bank transfer or Novac checkout link and automatically receive your INTECU Username and official NETPASS PDF Receipt (with both Username & Password) in the same thread.',
+    number: '3',
+    title: 'Get voucher & PDF receipt',
+    detail: 'Complete payment to unlock credentials in the same thread.',
   },
+]
+
+const GMAIL_CODE_CHIPS = [
+  { code: '1T', label: '4h' },
+  { code: '2T', label: '14d' },
+  { code: '3T', label: '1mo' },
 ]
 
 const FAQ_PREVIEW = [
@@ -207,92 +199,82 @@ export function HomePage() {
 
         <PackageGrid limit={3} />
 
-        {/* Gmail Automated Desk Card */}
-        <Card className="mt-8 overflow-hidden border-blue-200/80 bg-white shadow-card">
-          <CardContent className="p-5 sm:p-7 lg:p-8">
-            <div className="flex flex-col gap-5 border-b border-border pb-6 lg:flex-row lg:items-center lg:justify-between">
-              <div className="min-w-0 max-w-2xl">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-primary">
-                  <Mail className="h-3.5 w-3.5 shrink-0" />
-                  NETPASS Gmail Automated Desk
-                </div>
-                <h3 className="mt-3 text-xl font-bold tracking-tight text-navy sm:text-2xl">
-                  Order Directly via Gmail (No Account Needed)
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                  Buy OAU INTECU Wi-Fi vouchers straight from your Gmail inbox without creating a
-                  web account. Automated replies run 24/7 with live stock checks and official PDF
-                  receipts.
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface-subtle/70 p-4 lg:min-w-[300px] lg:shrink-0">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Official Automated Desk Address
-                  </p>
-                  <GmailDeskEmailLink className="mt-1 inline-block break-all font-mono text-sm font-semibold text-navy underline-offset-4 transition-colors hover:text-primary hover:underline sm:text-base" />
-                </div>
-                <GmailDeskActions compact />
-              </div>
-            </div>
-
-            <div className="mt-6 grid gap-4 md:grid-cols-3">
-              {GMAIL_STEPS.map((item) => {
-                const Icon = item.icon
-                return (
-                  <div
-                    key={item.step}
-                    className="rounded-lg border border-border bg-surface-subtle/50 p-4"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-primary">
-                        STEP {item.step}
-                      </span>
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-primary">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                    </div>
-                    <h4 className="mt-2.5 text-sm font-semibold text-navy">{item.title}</h4>
-                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
-                      {item.description}
-                    </p>
-                  </div>
-                )
-              })}
-            </div>
-
-            <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="font-medium text-navy">Quick codes:</span>
-                <code className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
-                  1T / 1L
-                </code>
-                <code className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
-                  2T / 2L
-                </code>
-                <code className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
-                  3T / 3L
-                </code>
-                <span>
-                  (<strong className="font-semibold text-navy">T</strong> = Bank Transfer,{' '}
-                  <strong className="font-semibold text-navy">L</strong> = Card/USSD, bulk e.g.{' '}
-                  <code className="rounded border border-border bg-surface-subtle px-1 py-0.5 font-mono text-[11px] font-semibold text-navy">
-                    2T x3
-                  </code>
-                  )
+        {/* Gmail Automated Desk Split Card */}
+        <div className="mx-auto mt-10 max-w-5xl overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+          <div className="grid md:grid-cols-12">
+            {/* Left Column: Value prop & smart compose controls */}
+            <div className="flex flex-col justify-between p-6 sm:p-8 md:col-span-7">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50/80 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#2563EB]">
+                  <Mail className="h-3 w-3 shrink-0" />
+                  NO ACCOUNT NEEDED
                 </span>
+
+                <h3 className="mt-3.5 text-xl font-bold tracking-tight text-[#0F172A] sm:text-2xl">
+                  Order via Gmail in 60 seconds
+                </h3>
+
+                <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-600">
+                  Buy OAU INTECU Wi-Fi vouchers straight from your inbox 24/7 with live stock
+                  checks and an official PDF receipt—no web account required.
+                </p>
+
+                <GmailDeskActions compact className="mt-5" />
               </div>
 
-              <Button asChild variant="link" size="sm" className="h-auto self-start p-0 sm:self-auto">
-                <Link to="/how-it-works#gmail-ordering">
-                  Full Gmail order guide
+              <div className="mt-5 pt-1">
+                <Link
+                  to="/how-it-works#gmail-ordering"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] transition-colors hover:text-[#1D4ED8] hover:underline underline-offset-4"
+                >
+                  View reply codes
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
-              </Button>
+              </div>
             </div>
-          </CardContent>
-        </Card>
+
+            {/* Right Column: Minimal 3-step list + compact code chips */}
+            <div className="flex flex-col justify-between border-t border-slate-200/80 bg-slate-50/50 p-6 sm:p-8 md:col-span-5 md:border-l md:border-t-0">
+              <ol className="space-y-4">
+                {GMAIL_STEPS.map((item) => (
+                  <li key={item.number} className="flex items-start gap-3">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-blue-200/80 bg-white font-mono text-xs font-semibold text-[#2563EB] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                      {item.number}
+                    </span>
+                    <div className="min-w-0 pt-0.5">
+                      <p className="text-sm font-semibold leading-snug text-[#0F172A]">
+                        {item.title}
+                      </p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                        {item.detail}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+
+              <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-200/80 pt-4">
+                <div className="flex items-center gap-1.5">
+                  {GMAIL_CODE_CHIPS.map((chip, idx) => (
+                    <span key={chip.code} className="inline-flex items-center gap-1.5">
+                      <code className="rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-[#0F172A]">
+                        {chip.code}
+                      </code>
+                      {idx < GMAIL_CODE_CHIPS.length - 1 && (
+                        <span aria-hidden="true" className="text-slate-300">
+                          &bull;
+                        </span>
+                      )}
+                    </span>
+                  ))}
+                </div>
+                <span className="text-[11px] font-medium text-slate-500">
+                  4h / 14d / 1mo &middot; <span className="text-[#0F172A]">L</span> for Card/USSD
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* How It Works Section */}

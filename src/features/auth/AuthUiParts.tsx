@@ -73,7 +73,7 @@ export function AuthTrustFooter() {
   return (
     <p className="flex items-center justify-center gap-1.5 px-2 text-center text-xs font-medium text-slate-500">
       <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-      <span>Secured by Supabase Auth &bull; Instant voucher vault</span>
+      <span>Encrypted Account &bull; Instant Voucher Vault</span>
     </p>
   )
 }

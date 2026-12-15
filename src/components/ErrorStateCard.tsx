@@ -135,7 +135,7 @@ function classifyError({
     return {
       category: 'edge_function',
       friendlyMessage:
-        "The backend service isn't reachable right now. If you're still setting up Supabase Edge Functions, deploy them or try again shortly.",
+        "The NETPASS service isn't reachable right now. Please try again shortly.",
       sanitizedDetails,
     }
   }

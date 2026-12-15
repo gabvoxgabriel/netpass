@@ -172,103 +172,96 @@ export function HowItWorksPage() {
         </div>
       </section>
 
-      {/* Option 2: Instant Order via Gmail */}
+      {/* Option 2: Order via Gmail */}
       <section
         id="gmail-ordering"
         aria-labelledby="gmail-ordering-heading"
         className="scroll-mt-20 space-y-5"
       >
-        <div className="rounded-xl border border-blue-200/80 bg-white p-5 shadow-card sm:p-6">
-          <div className="flex flex-col gap-5 border-b border-border pb-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0 max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-primary">
-                <Mail className="h-3.5 w-3.5" />
-                Option 2 • No Account Needed
-              </div>
-              <h2
-                id="gmail-ordering-heading"
-                className="mt-2.5 text-xl font-bold tracking-tight text-navy sm:text-2xl"
-              >
-                Option 2: Instant Order via Gmail (
-                <GmailDeskEmailLink className="break-all text-primary underline-offset-4 hover:underline" />
-                )
-              </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                Purchase OAU INTECU vouchers straight from your Gmail app without creating or
-                signing into a web account. Everything happens automatically inside a single email
-                thread.
-              </p>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-primary">
+              <Mail className="h-3.5 w-3.5" />
+              Option 2 &bull; No Account Needed
             </div>
-
-            <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface-subtle/70 p-4 lg:min-w-[290px] lg:shrink-0">
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  NETPASS Gmail Automated Desk
-                </p>
-                <GmailDeskEmailLink className="mt-0.5 inline-block break-all font-mono text-sm font-semibold text-navy underline-offset-4 transition-colors hover:text-primary hover:underline" />
-              </div>
-              <GmailDeskActions compact />
-            </div>
+            <h2
+              id="gmail-ordering-heading"
+              className="mt-2 text-xl font-bold tracking-tight text-navy sm:text-2xl"
+            >
+              Option 2: Order via Gmail
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Purchase OAU INTECU vouchers straight from your inbox without creating a web account.
+              Automated replies run 24/7 inside one email thread.
+            </p>
           </div>
 
-          {/* 3 Gmail Steps */}
-          <div className="mt-6 grid gap-4 md:grid-cols-3">
-            {GMAIL_STEPS.map((step) => {
-              const Icon = step.icon
-              return (
-                <div
-                  key={step.id}
-                  className="rounded-lg border border-border bg-surface-subtle/40 p-4"
-                >
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-primary">
-                    <Icon className="h-4.5 w-4.5" />
+          <GmailDeskActions compact className="shrink-0" />
+        </div>
+
+        {/* 3 Gmail Steps — matching Option 1 card elevation & typography */}
+        <div className="grid gap-5 md:grid-cols-3">
+          {GMAIL_STEPS.map((step) => {
+            const Icon = step.icon
+            return (
+              <Card key={step.id}>
+                <CardHeader className="pb-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <CardTitle className="text-base leading-snug">{step.title}</CardTitle>
                   </div>
-                  <h3 className="mt-3 text-sm font-semibold text-navy">{step.title}</h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                    {step.body}
-                  </p>
-                </div>
-              )
-            })}
-          </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+                </CardContent>
+              </Card>
+            )
+          })}
+        </div>
 
-          {/* Gmail Reply Codes Reference Table / Mobile Grid */}
-          <div className="mt-6">
+        {/* Reply Codes Table + Privacy & Spam Notices */}
+        <Card className="overflow-hidden border-slate-200/90 shadow-sm">
+          <CardHeader className="border-b border-slate-200/80 pb-4">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <h3 className="text-base font-semibold text-navy">Gmail Reply Code Reference</h3>
-              <p className="text-xs text-muted-foreground">
-                <strong className="font-semibold text-navy">T</strong> = Bank Transfer •{' '}
-                <strong className="font-semibold text-navy">L</strong> = Card / USSD (Novac Link)
+              <CardTitle className="text-base text-[#0F172A]">Gmail Reply Codes</CardTitle>
+              <p className="text-xs text-slate-500">
+                <strong className="font-semibold text-[#0F172A]">T</strong> = Bank Transfer &bull;{' '}
+                <strong className="font-semibold text-[#0F172A]">L</strong> = Card / USSD (Novac
+                Link)
               </p>
             </div>
+          </CardHeader>
 
-            {/* Desktop Table (sm+) */}
-            <div className="mt-3 hidden overflow-hidden rounded-lg border border-border sm:block">
+          <CardContent className="p-0">
+            {/* Desktop border-divided table */}
+            <div className="hidden sm:block">
               <table className="w-full border-collapse text-left text-sm">
-                <thead className="bg-surface-subtle text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <thead className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="px-4 py-3">Package</th>
-                    <th className="px-4 py-3">Bank Transfer (T)</th>
-                    <th className="px-4 py-3">Card / USSD (L)</th>
-                    <th className="px-4 py-3">Bulk Example (Up to 10)</th>
+                    <th className="px-6 py-3">Package</th>
+                    <th className="px-6 py-3">Bank Transfer (T)</th>
+                    <th className="px-6 py-3">Card / USSD (L)</th>
+                    <th className="px-6 py-3">Bulk Example (Up to 10)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border bg-white">
+                <tbody className="divide-y divide-slate-200 bg-white">
                   {GMAIL_CODES.map((row) => (
-                    <tr key={row.packageName}>
-                      <td className="px-4 py-3 font-medium text-navy">{row.packageName}</td>
-                      <td className="px-4 py-3">
-                        <code className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
+                    <tr key={row.packageName} className="transition-colors hover:bg-slate-50/50">
+                      <td className="px-6 py-3.5 font-medium text-[#0F172A]">{row.packageName}</td>
+                      <td className="px-6 py-3.5">
+                        <code className="rounded-md border border-blue-200/80 bg-blue-50/70 px-2.5 py-0.5 font-mono text-xs font-semibold text-[#2563EB]">
                           {row.transferCode}
                         </code>
                       </td>
-                      <td className="px-4 py-3">
-                        <code className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
+                      <td className="px-6 py-3.5">
+                        <code className="rounded-md border border-blue-200/80 bg-blue-50/70 px-2.5 py-0.5 font-mono text-xs font-semibold text-[#2563EB]">
                           {row.cardUssdCode}
                         </code>
                       </td>
-                      <td className="px-4 py-3">
-                        <code className="rounded border border-border bg-surface-subtle px-2 py-0.5 font-mono text-xs font-semibold text-navy">
+                      <td className="px-6 py-3.5">
+                        <code className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-[#0F172A]">
                           {row.bulkExample}
                         </code>
                       </td>
@@ -278,36 +271,27 @@ export function HowItWorksPage() {
               </table>
             </div>
 
-            {/* Mobile Card Grid (< sm) */}
-            <div className="mt-3 grid gap-3 sm:hidden">
+            {/* Mobile border-divided list */}
+            <div className="divide-y divide-slate-200 sm:hidden">
               {GMAIL_CODES.map((row) => (
-                <div
-                  key={row.packageName}
-                  className="rounded-lg border border-border bg-white p-3.5"
-                >
-                  <p className="text-sm font-semibold text-navy">{row.packageName}</p>
+                <div key={row.packageName} className="p-4">
+                  <p className="text-sm font-semibold text-[#0F172A]">{row.packageName}</p>
                   <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-md border border-border bg-surface-subtle/60 p-2">
-                      <p className="text-[10px] font-medium uppercase text-muted-foreground">
-                        Transfer
-                      </p>
-                      <code className="mt-1 inline-block font-mono text-xs font-bold text-primary">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50/70 py-2">
+                      <p className="text-[10px] font-medium uppercase text-slate-500">Transfer</p>
+                      <code className="mt-0.5 inline-block font-mono text-xs font-bold text-[#2563EB]">
                         {row.transferCode}
                       </code>
                     </div>
-                    <div className="rounded-md border border-border bg-surface-subtle/60 p-2">
-                      <p className="text-[10px] font-medium uppercase text-muted-foreground">
-                        Card/USSD
-                      </p>
-                      <code className="mt-1 inline-block font-mono text-xs font-bold text-primary">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50/70 py-2">
+                      <p className="text-[10px] font-medium uppercase text-slate-500">Card/USSD</p>
+                      <code className="mt-0.5 inline-block font-mono text-xs font-bold text-[#2563EB]">
                         {row.cardUssdCode}
                       </code>
                     </div>
-                    <div className="rounded-md border border-border bg-surface-subtle/60 p-2">
-                      <p className="text-[10px] font-medium uppercase text-muted-foreground">
-                        Bulk
-                      </p>
-                      <code className="mt-1 inline-block font-mono text-xs font-bold text-navy">
+                    <div className="rounded-lg border border-slate-200 bg-slate-50/70 py-2">
+                      <p className="text-[10px] font-medium uppercase text-slate-500">Bulk</p>
+                      <code className="mt-0.5 inline-block font-mono text-xs font-bold text-[#0F172A]">
                         {row.bulkExample}
                       </code>
                     </div>
@@ -316,53 +300,50 @@ export function HowItWorksPage() {
               ))}
             </div>
 
-            {/* Bulk Quantity Note */}
-            <div className="mt-3 flex items-start gap-2.5 rounded-lg border border-border bg-surface-subtle/70 p-3.5 text-xs leading-relaxed text-muted-foreground">
-              <Layers className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            {/* Bulk Quantity Footnote */}
+            <div className="flex items-start gap-2.5 border-t border-slate-200 bg-slate-50/60 px-5 py-3.5 text-xs leading-relaxed text-slate-600 sm:px-6">
+              <Layers className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
               <span>
-                <strong className="font-semibold text-navy">Bulk orders:</strong> Append{' '}
-                <code className="rounded border border-border bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
+                <strong className="font-semibold text-[#0F172A]">Bulk orders:</strong> Append{' '}
+                <code className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#0F172A]">
                   x2
                 </code>{' '}
                 through{' '}
-                <code className="rounded border border-border bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
+                <code className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#0F172A]">
                   x10
                 </code>{' '}
-                to any code (for example,{' '}
-                <code className="rounded border border-border bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
+                to any code (e.g.{' '}
+                <code className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#0F172A]">
                   2T x3
-                </code>{' '}
-                for three 14-Day Student Passes via Bank Transfer) to receive all vouchers together
-                in one payment and PDF receipt.
+                </code>
+                ) to receive all vouchers together in one payment and PDF receipt.
               </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Privacy & Spam Notices */}
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 text-xs leading-relaxed text-slate-600">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
+            <div>
+              <p className="font-semibold text-[#0F172A]">Password privacy in email</p>
+              <p className="mt-0.5">
+                Your voucher password is masked in the email body for screen privacy; both your full
+                INTECU Username and Password are inside the attached official NETPASS PDF receipt.
+              </p>
             </div>
           </div>
 
-          {/* Privacy & Spam Notes */}
-          <div className="mt-5 grid gap-3 lg:grid-cols-2">
-            <div className="flex items-start gap-3 rounded-lg border border-blue-200/80 bg-blue-50/60 p-3.5 text-xs leading-relaxed text-slate-700">
-              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              <div>
-                <p className="font-semibold text-navy">Password Privacy in Email</p>
-                <p className="mt-1">
-                  To protect your voucher from shoulder-surfing on public screens, your password is{' '}
-                  <strong className="font-semibold text-navy">masked in the email body</strong> and
-                  shown in full alongside your Username inside the attached official{' '}
-                  <strong className="font-semibold text-navy">NETPASS PDF Receipt</strong>.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50/90 p-3.5 text-xs leading-relaxed text-red-900">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-              <div>
-                <p className="font-semibold text-red-950">Didn&rsquo;t see a reply within 1 minute?</p>
-                <p className="mt-1">
-                  Check your Gmail <strong className="font-semibold">Spam / Junk</strong> folder and
-                  tap <strong className="font-semibold">Report not spam</strong>. Doing this once
-                  ensures all menus, payment details, and PDF receipts land straight in your Inbox.
-                </p>
-              </div>
+          <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3.5 text-xs leading-relaxed text-rose-800">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <div>
+              <p className="font-semibold text-rose-900">Reply taking over 1 minute?</p>
+              <p className="mt-0.5">
+                Check your <strong className="font-semibold">Spam / Junk</strong> folder and tap{' '}
+                <strong className="font-semibold">Report not spam</strong> once so future menus,
+                payment details, and PDF receipts arrive straight in your Inbox.
+              </p>
             </div>
           </div>
         </div>

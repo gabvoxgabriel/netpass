@@ -1,9 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, Mail } from 'lucide-react'
-import {
-  GmailDeskActions,
-  GmailDeskEmailLink,
-} from '@/components/GmailDeskActions'
+import { GmailDeskActions } from '@/components/GmailDeskActions'
 import { PageHeader } from '@/components/PageHeader'
 import { PackageGrid } from './PackageGrid'
 
@@ -17,39 +14,29 @@ export function PackagesPage() {
 
       <PackageGrid />
 
-      {/* Compact Gmail Automated Desk Banner */}
-      <div className="rounded-xl border border-blue-200/80 bg-white p-4 shadow-card sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
-              <Mail className="h-5 w-5" />
+      {/* Streamlined Gmail Automated Desk Strip */}
+      <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-5 py-4">
+        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-200/80 bg-white text-[#2563EB]">
+              <Mail className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-navy">
-                Prefer ordering without a web account? Order directly in Gmail
+              <p className="text-sm font-semibold text-[#0F172A]">
+                No account? Order via Gmail in 60 seconds
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                Send <strong className="font-semibold text-navy">&ldquo;Hi&rdquo;</strong> to{' '}
-                <GmailDeskEmailLink className="break-all font-mono font-semibold text-primary underline-offset-4 hover:underline" />{' '}
-                and reply with any package code:{' '}
-                <code className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
-                  1T/1L
-                </code>{' '}
-                (4-Hour),{' '}
-                <code className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
-                  2T/2L
-                </code>{' '}
-                (14-Day), or{' '}
-                <code className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-navy">
-                  3T/3L
-                </code>{' '}
-                (1-Month).{' '}
+              <p className="mt-0.5 text-xs text-slate-600">
+                Send <span className="font-semibold text-[#0F172A]">&ldquo;Hi&rdquo;</span> and
+                reply{' '}
+                <code className="font-mono font-semibold text-[#0F172A]">1T</code>,{' '}
+                <code className="font-mono font-semibold text-[#0F172A]">2T</code>, or{' '}
+                <code className="font-mono font-semibold text-[#0F172A]">3T</code>.{' '}
                 <Link
                   to="/how-it-works#gmail-ordering"
-                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                  className="inline-flex items-center gap-0.5 font-semibold text-[#2563EB] underline-offset-4 hover:underline"
                 >
-                  View Gmail guide
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  Reply codes
+                  <ArrowRight className="h-3 w-3" />
                 </Link>
               </p>
             </div>

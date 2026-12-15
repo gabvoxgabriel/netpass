@@ -102,7 +102,7 @@ export function AdminSettingsPage() {
         <ShieldCheck className="h-4 w-4" />
         <AlertTitle>Server-enforced security boundaries</AlertTitle>
         <AlertDescription>
-          Payment gateway secrets, Supabase service role credentials, and user role assignments are
+          Payment gateway secrets, backend service credentials, and user role assignments are
           managed exclusively on the backend and are never configurable from the browser.
         </AlertDescription>
       </Alert>
