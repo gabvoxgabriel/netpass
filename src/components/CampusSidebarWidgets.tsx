@@ -10,6 +10,10 @@ import {
   Smartphone,
   Wifi,
 } from 'lucide-react'
+import {
+  GMAIL_DESK_EMAIL,
+  GmailDeskEmailLink,
+} from '@/components/GmailDeskActions'
 import { NetworkSpeedWidget } from '@/components/NetworkSpeedWidget'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -188,20 +192,20 @@ export function CampusSidebarWidgets({
         )}
       </div>
 
-      {/* HELPDESK BANNER */}
+      {/* SUPPORT BANNER */}
       <Link
         to="/support"
         tabIndex={navTabIndex}
         onClick={onNavigate}
-        className="flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2.5 transition-colors hover:border-slate-300 hover:bg-slate-100/70"
+        className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 transition-colors hover:border-slate-300 hover:bg-slate-100/70"
       >
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-navy shadow-sm ring-1 ring-slate-200/80">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-navy shadow-sm ring-1 ring-slate-200">
           <Headphones className="h-4 w-4 text-primary" />
         </div>
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-navy">INTECU Helpdesk</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-semibold text-navy">NETPASS Support</p>
           <p className="truncate font-mono text-[11px] text-muted-foreground">
-            Support: 0800-INTECU-OAU
+            {GMAIL_DESK_EMAIL}
           </p>
         </div>
       </Link>
@@ -249,7 +253,9 @@ export function CampusCoverageDialog({
                 >
                   Support &amp; FAQ
                 </Link>{' '}
-                or contact the INTECU Helpdesk (`0800-INTECU-OAU`).
+                or email NETPASS Support at{' '}
+                <GmailDeskEmailLink className="break-all font-mono font-medium text-primary hover:underline" />
+                .
               </p>
             </div>
           </>
