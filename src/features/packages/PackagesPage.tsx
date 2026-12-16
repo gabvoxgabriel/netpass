@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, Mail } from 'lucide-react'
-import { GmailDeskActions } from '@/components/GmailDeskActions'
+import { GmailDeskActions, GmailDeskPostSendTip } from '@/components/GmailDeskActions'
 import { PageHeader } from '@/components/PageHeader'
 import { PackageGrid } from './PackageGrid'
 
@@ -15,10 +15,10 @@ export function PackagesPage() {
       <PackageGrid />
 
       {/* Streamlined Gmail Automated Desk Strip */}
-      <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-5 py-4">
-        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3.5 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-200/80 bg-white text-[#2563EB]">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-200/80 bg-[#F8FAFC] text-[#2563EB]">
               <Mail className="h-4 w-4" />
             </div>
             <div className="min-w-0">
@@ -43,6 +43,10 @@ export function PackagesPage() {
           </div>
 
           <GmailDeskActions compact className="shrink-0" />
+        </div>
+
+        <div className="border-t border-slate-200/80 bg-[#F8FAFC] px-5 py-3">
+          <GmailDeskPostSendTip variant="inline" />
         </div>
       </div>
     </div>

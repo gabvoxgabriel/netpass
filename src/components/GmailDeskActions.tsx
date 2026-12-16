@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Check, Copy, Mail } from 'lucide-react'
+import { ArrowUpRight, Check, Copy, Inbox, Mail } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -8,6 +8,9 @@ export const GMAIL_WEB_COMPOSE_URL =
   'https://mail.google.com/mail/?view=cm&fs=1&to=netpass.confirm@gmail.com&su=NETPASS%20Wi-Fi%20Voucher&body=Hi'
 export const MAILTO_COMPOSE_URL =
   'mailto:netpass.confirm@gmail.com?subject=NETPASS%20Wi-Fi%20Voucher&body=Hi'
+
+export const GMAIL_DESK_POST_SEND_TIP =
+  "After sending 'Hi' or a reply code, open your Gmail Inbox (or refresh your inbox view) to view and continue the conversation thread. If the reply does not appear within 1 minute, check your Spam/Junk folder and mark it as 'Not spam' so your menu and PDF receipt arrive in your Inbox."
 
 export function isMobileDevice(): boolean {
   return (
@@ -178,6 +181,68 @@ export function GmailDeskActions({
           </a>
         </Button>
       )}
+    </div>
+  )
+}
+
+interface GmailDeskPostSendTipProps {
+  variant?: 'card' | 'inline'
+  compact?: boolean
+  className?: string
+}
+
+export function GmailDeskPostSendTip({
+  variant = 'card',
+  compact = false,
+  className,
+}: GmailDeskPostSendTipProps) {
+  const tipContent = (
+    <>
+      After sending &apos;Hi&apos; or a reply code, open your{' '}
+      <span className="font-semibold text-[#0F172A]">Gmail Inbox</span> (or refresh your inbox view)
+      to view and continue the conversation thread. If the reply does not appear within 1 minute,
+      check your <span className="font-semibold text-[#0F172A]">Spam/Junk</span> folder and mark it
+      as <span className="font-semibold text-[#0F172A]">&apos;Not spam&apos;</span> so your menu and
+      PDF receipt arrive in your Inbox.
+    </>
+  )
+
+  if (variant === 'inline') {
+    return (
+      <div
+        className={cn(
+          'flex min-w-0 items-start gap-2.5 text-xs leading-relaxed text-slate-600',
+          className,
+        )}
+      >
+        <Inbox className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" aria-hidden="true" />
+        <p className="min-w-0 break-words">
+          <span className="font-semibold text-[#0F172A]">Where to find replies: </span>
+          {tipContent}
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className={cn(
+        'flex min-w-0 items-start gap-2.5 rounded-xl border border-slate-200/90 bg-[#F8FAFC] text-slate-600',
+        compact ? 'px-3 py-2.5 text-[11px] leading-relaxed' : 'px-4 py-3.5 text-xs leading-relaxed',
+        className,
+      )}
+    >
+      <Inbox
+        className={cn(
+          'mt-0.5 shrink-0 text-[#2563EB]',
+          compact ? 'h-3.5 w-3.5' : 'h-4 w-4',
+        )}
+        aria-hidden="true"
+      />
+      <div className="min-w-0 space-y-0.5">
+        <p className="font-semibold text-[#0F172A]">Where to find your replies</p>
+        <p className="break-words">{tipContent}</p>
+      </div>
     </div>
   )
 }

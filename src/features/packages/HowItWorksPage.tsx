@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
-  AlertCircle,
   ArrowRight,
   CheckCircle2,
   Copy,
@@ -20,6 +19,7 @@ import {
 import {
   GmailDeskActions,
   GmailDeskEmailLink,
+  GmailDeskPostSendTip,
 } from '@/components/GmailDeskActions'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -58,13 +58,13 @@ const GMAIL_STEPS = [
         <GmailDeskEmailLink className="break-all font-mono text-primary underline-offset-4 hover:underline" />
       </>
     ),
-    body: 'Start a fresh email with "Hi" in the subject or body. The automated desk replies within seconds with the live package menu, current prices, and real-time voucher stock counts.',
+    body: 'Start a fresh email with "Hi" in the subject or body, then open or refresh your Gmail Inbox. The automated desk replies within seconds with the live package menu, current prices, and real-time voucher stock counts.',
   },
   {
     id: 'gmail-step-2',
     icon: MessageSquareReply,
     title: '2. Reply with a 2-letter code in the same thread',
-    body: 'Pick your preferred plan and payment method (e.g. 1T, 2L, 3T) and reply directly inside the same email thread. Need more than one voucher? Add a quantity like 2T x3 (up to 10 vouchers per order).',
+    body: 'Pick your preferred plan and payment method (e.g. 1T, 2L, 3T) and reply directly inside the same Gmail Inbox thread. Need more than one voucher? Add a quantity like 2T x3 (up to 10 vouchers per order).',
   },
   {
     id: 'gmail-step-3',
@@ -199,6 +199,8 @@ export function HowItWorksPage() {
           <GmailDeskActions compact className="shrink-0" />
         </div>
 
+        <GmailDeskPostSendTip className="bg-white shadow-sm" />
+
         {/* 3 Gmail Steps — matching Option 1 card elevation & typography */}
         <div className="grid gap-5 md:grid-cols-3">
           {GMAIL_STEPS.map((step) => {
@@ -322,29 +324,15 @@ export function HowItWorksPage() {
           </CardContent>
         </Card>
 
-        {/* Privacy & Spam Notices */}
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 text-xs leading-relaxed text-slate-600">
-            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
-            <div>
-              <p className="font-semibold text-[#0F172A]">Password privacy in email</p>
-              <p className="mt-0.5">
-                Your voucher password is masked in the email body for screen privacy; both your full
-                INTECU Username and Password are inside the attached official NETPASS PDF receipt.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3.5 text-xs leading-relaxed text-rose-800">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-            <div>
-              <p className="font-semibold text-rose-900">Reply taking over 1 minute?</p>
-              <p className="mt-0.5">
-                Check your <strong className="font-semibold">Spam / Junk</strong> folder and tap{' '}
-                <strong className="font-semibold">Report not spam</strong> once so future menus,
-                payment details, and PDF receipts arrive straight in your Inbox.
-              </p>
-            </div>
+        {/* Password Privacy Notice */}
+        <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-xs leading-relaxed text-slate-600 shadow-sm">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
+          <div className="min-w-0">
+            <p className="font-semibold text-[#0F172A]">Password privacy in email</p>
+            <p className="mt-0.5">
+              Your voucher password is masked in the email body for screen privacy; both your full
+              INTECU Username and Password are inside the attached official NETPASS PDF receipt.
+            </p>
           </div>
         </div>
       </section>

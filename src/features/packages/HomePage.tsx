@@ -12,6 +12,7 @@ import {
 import {
   GmailDeskActions,
   GmailDeskEmailLink,
+  GmailDeskPostSendTip,
 } from '@/components/GmailDeskActions'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -93,7 +94,7 @@ const FAQ_PREVIEW = [
   {
     question: 'Where do I find my voucher after paying?',
     answer:
-      'For web portal orders, your voucher appears immediately on the confirmation screen and stays saved under My Vouchers. For Gmail orders, your INTECU Username and official NETPASS PDF Receipt (containing both Username & Password) arrive automatically in the same email thread.',
+      'For web portal orders, your voucher appears immediately on the confirmation screen and stays saved under My Vouchers. For Gmail orders, open or refresh your Gmail Inbox—your INTECU Username and official NETPASS PDF Receipt (containing both Username & Password) arrive automatically in the same conversation thread.',
   },
   {
     question: 'Do I need an account before buying a voucher?',
@@ -273,6 +274,10 @@ export function HomePage() {
                 </span>
               </div>
             </div>
+          </div>
+
+          <div className="border-t border-slate-200/80 bg-[#F8FAFC] px-6 py-3.5 sm:px-8">
+            <GmailDeskPostSendTip variant="inline" />
           </div>
         </div>
       </section>

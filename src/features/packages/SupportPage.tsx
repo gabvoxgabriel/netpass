@@ -12,6 +12,7 @@ import {
 import {
   GmailDeskActions,
   GmailDeskEmailLink,
+  GmailDeskPostSendTip,
 } from '@/components/GmailDeskActions'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -45,14 +46,14 @@ const FAQS = [
   },
   {
     id: 'gmail-spam',
-    q: 'What should I do if the Gmail automated reply lands in Spam or Junk?',
+    q: 'Where do I find my Gmail automated replies, or what if they land in Spam?',
     a: (
       <>
-        If your first reply from{' '}
-        <GmailDeskEmailLink className="break-all font-mono font-semibold text-primary underline-offset-4 hover:underline" />{' '}
-        does not appear in your Inbox within 1 minute, open your Spam or Junk folder, locate the
-        message, and tap &ldquo;Report not spam&rdquo; (or &ldquo;Not spam&rdquo;). Future menus,
-        payment instructions, and PDF receipts will then arrive directly in your Inbox.
+        After sending &apos;Hi&apos; or a reply code to{' '}
+        <GmailDeskEmailLink className="break-all font-mono font-semibold text-primary underline-offset-4 hover:underline" />
+        , open your Gmail Inbox (or refresh your inbox view) to view and continue the conversation
+        thread. If the reply does not appear within 1 minute, check your Spam/Junk folder and mark
+        it as &apos;Not spam&apos; so your menu and PDF receipt arrive in your Inbox.
       </>
     ),
   },
@@ -130,6 +131,7 @@ export function SupportPage() {
                 sending <strong className="font-semibold text-[#0F172A]">&ldquo;Hi&rdquo;</strong>.
               </p>
               <GmailDeskActions compact stacked />
+              <GmailDeskPostSendTip compact />
             </CardContent>
           </Card>
 
